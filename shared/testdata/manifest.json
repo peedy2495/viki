@@ -1,0 +1,142 @@
+[
+  {
+    "path": "shared/providers/mock.json",
+    "schema": "provider",
+    "valid": true
+  },
+  {
+    "path": "shared/providers/openai.example.json",
+    "schema": "provider",
+    "valid": true
+  },
+  {
+    "path": "shared/providers/local.example.json",
+    "schema": "provider",
+    "valid": true
+  },
+  {
+    "path": "shared/layouts/synthetic.json",
+    "schema": "layout",
+    "valid": true
+  },
+  {
+    "path": "shared/vocabulary/synthetic.json",
+    "schema": "vocabulary",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/standard.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/email.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/messenger.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/programming.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/technical-documentation.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/plain-text.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/profiles/verbatim.json",
+    "schema": "profile",
+    "valid": true
+  },
+  {
+    "path": "shared/testdata/valid/settings.json",
+    "schema": "settings",
+    "valid": true
+  },
+  {
+    "path": "shared/testdata/valid/request.json",
+    "schema": "transcription-request",
+    "valid": true
+  },
+  {
+    "path": "shared/testdata/valid/result.json",
+    "schema": "transcription-result",
+    "valid": true
+  },
+  {
+    "path": "shared/testdata/valid/error.json",
+    "schema": "provider-error",
+    "valid": true
+  },
+  {
+    "path": "shared/testdata/invalid/secret-in-export.json",
+    "schema": "settings",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/future-version.json",
+    "schema": "settings",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/unknown-provider.json",
+    "schema": "settings",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/inactive-layout.json",
+    "schema": "settings",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/remote-http.json",
+    "schema": "provider",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/endpoint-credentials.json",
+    "schema": "provider",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/endpoint-query.json",
+    "schema": "provider",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/implicit-recording.json",
+    "schema": "transcription-request",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/two-key-behaviors.json",
+    "schema": "layout",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/dangling-layer.json",
+    "schema": "layout",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/unknown-error.json",
+    "schema": "provider-error",
+    "valid": false
+  },
+  {
+    "path": "shared/testdata/invalid/empty-replacement.json",
+    "schema": "profile",
+    "valid": false
+  }
+]

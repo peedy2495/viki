@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "plain-text",
+  "name": "Unformatierter Text",
+  "preview": true,
+  "punctuation": "preserve",
+  "appendSpace": false,
+  "postProcessing": {
+    "enabled": false
+  },
+  "replacements": []
+}

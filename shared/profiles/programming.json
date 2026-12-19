@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "programming",
+  "name": "Programmierung",
+  "preview": true,
+  "punctuation": "preserve",
+  "appendSpace": false,
+  "postProcessing": {
+    "enabled": false
+  },
+  "replacements": []
+}

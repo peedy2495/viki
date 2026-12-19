@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "requestId": "00000000-0000-4000-8000-000000000001",
+  "sessionId": "00000000-0000-4000-8000-000000000002",
+  "targetToken": "synthetic-field-1",
+  "providerId": "mock",
+  "audio": {
+    "mimeType": "audio/wav",
+    "sizeBytes": 32044,
+    "durationMs": 1000
+  },
+  "language": null,
+  "vocabulary": [
+    "VIKI"
+  ],
+  "userInitiated": false
+}

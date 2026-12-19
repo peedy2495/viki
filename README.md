@@ -11,19 +11,49 @@ steht in [description.md](description.md).
 
 ## Projektstatus
 
-Das öffentliche GitHub-Repository wurde initialisiert. Keine Entwicklungsphase
-wurde begonnen; es existieren noch keine Anwendung, Build-Konfiguration oder
-implementierten Funktionen.
+Phase 1 – Grundlagen ist abgeschlossen: Monorepository, Architektur,
+Schnittstellen, versionierte Datenformate, Provider-Spezifikation und
+Teststrategie mit ausführbarer Offline-Vertragsprüfung.
+
+Es gibt noch keine installierbare Linux-/Android-Anwendung und keinen
+produktiven Provideradapter. Die Phasen 2–5 sind nicht begonnen.
 
 Die geplanten Phasen sind:
 
-1. Grundlagen
+1. Grundlagen – abgeschlossen
 2. Linux MVP
 3. Android MVP
 4. Ausbau
 5. Veröffentlichung
 
-Die Umsetzung beginnt erst nach einem gesonderten Auftrag.
+Die nächste Phase beginnt erst nach einem gesonderten Auftrag. Details stehen
+in [ROADMAP.md](ROADMAP.md) und [CHANGELOG.md](CHANGELOG.md).
+
+## Einstieg
+
+- [Architektur](ARCHITECTURE.md) und [Schnittstellen](docs/interfaces.md)
+- [Datenformate](docs/data-formats.md) und [Providervertrag](shared/providers/SPEC.md)
+- [Teststrategie](docs/test-strategy.md) und [Kompatibilitätsmatrix](docs/compatibility.md)
+- [Linux](linux/README.md) und [Android](android/README.md)
+- [Sicherheit und Datenschutz](SECURITY.md)
+
+## Grundlagen prüfen
+
+Benötigt wird Python ab 3.11. Die Entwicklungsabhängigkeiten werden einmalig
+installiert; die anschließenden Vertragsprüfungen benötigen kein Netzwerk,
+keine Zugangsdaten und keinen API-Aufruf.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python scripts/validate.py
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+Die acht JSON-Schemas werden mit positiven und negativen synthetischen
+Beispielen geprüft. Python ist kein Bestandteil der geplanten Anwendungen.
+Die Verzeichnisstruktur entspricht der Spezifikation; Plattform-Unterordner
+enthalten bis zu ihrer Umsetzungsphase nur Platzhalter.
 
 ## Lizenz
 

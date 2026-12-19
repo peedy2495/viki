@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "verbatim",
+  "name": "Wörtliche Transkription",
+  "preview": true,
+  "punctuation": "preserve",
+  "appendSpace": false,
+  "postProcessing": {
+    "enabled": false
+  },
+  "replacements": []
+}

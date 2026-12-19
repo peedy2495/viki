@@ -7,3 +7,16 @@
 # Lokale Betriebssystemdateien
 .DS_Store
 Thumbs.db
+
+# Lokale Entwicklungsumgebungen und Build-Ergebnisse
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.gradle/
+.idea/
+local.properties
+build/
+target/
+*.jks
+*.keystore

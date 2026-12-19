@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "synthetic",
+  "name": "Synthetisches Testlayout",
+  "locale": "de-DE",
+  "direction": "ltr",
+  "inputMode": "direct",
+  "defaultLayer": "base",
+  "layers": {
+    "base": [
+      [
+        {
+          "id": "a",
+          "label": "ä",
+          "width": 1,
+          "output": "ä",
+          "alternatives": [
+            "a",
+            "á"
+          ]
+        },
+        {
+          "id": "symbols",
+          "label": "123",
+          "width": 1,
+          "targetLayer": "missing"
+        }
+      ],
+      [
+        {
+          "id": "microphone",
+          "label": "Mikrofon",
+          "width": 1,
+          "action": "microphone"
+        },
+        {
+          "id": "space",
+          "label": "Leer",
+          "width": 3,
+          "action": "space"
+        }
+      ]
+    ],
+    "symbols": [
+      [
+        {
+          "id": "euro",
+          "label": "€",
+          "width": 1,
+          "output": "€"
+        },
+        {
+          "id": "base",
+          "label": "ABC",
+          "width": 1,
+          "targetLayer": "base"
+        }
+      ]
+    ]
+  }
+}

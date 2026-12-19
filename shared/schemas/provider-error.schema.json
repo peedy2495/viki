@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peedy2495.github.io/viki/schemas/v1/provider-error.schema.json",
+  "title": "VIKI provider-error v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "code",
+    "retryable"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uuid"
+    },
+    "code": {
+      "enum": [
+        "cancelled",
+        "timeout",
+        "authentication",
+        "rate-limited",
+        "network",
+        "unsupported",
+        "invalid-audio",
+        "invalid-response",
+        "permission-denied",
+        "target-changed",
+        "internal"
+      ]
+    },
+    "retryable": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "code": {
+            "enum": [
+              "rate-limited",
+              "network"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "retryable": {
+            "const": true
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "retryable": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}

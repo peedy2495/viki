@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "mock",
+  "kind": "openai-compatible",
+  "endpoint": "http://example.com/v1/audio/transcriptions",
+  "model": "synthetic-v1",
+  "auth": "none",
+  "languageParameter": "language",
+  "vocabularyParameter": "prompt",
+  "maxAudioBytes": 25000000,
+  "timeoutMs": 30000,
+  "audioMimeTypes": [
+    "audio/wav"
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peedy2495.github.io/viki/schemas/v1/settings.schema.json",
+  "title": "VIKI settings v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "uiLocale",
+    "enabledLayoutIds",
+    "activeLayoutId",
+    "providers",
+    "transcription",
+    "recording",
+    "privacy"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "uiLocale": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$"
+    },
+    "enabledLayoutIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "activeLayoutId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "$ref": "provider.schema.json"
+      },
+      "minItems": 1,
+      "maxItems": 20
+    },
+    "transcription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerId",
+        "language",
+        "profileId",
+        "vocabularyId"
+      ],
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "vocabularyId": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        }
+      }
+    },
+    "recording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxDurationMs",
+        "silenceTimeoutMs"
+      ],
+      "properties": {
+        "maxDurationMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 600000
+        },
+        "silenceTimeoutMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 500,
+          "maximum": 30000
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clipboardFallback",
+        "localUsageStatistics",
+        "storeAudio",
+        "storeTranscripts"
+      ],
+      "properties": {
+        "clipboardFallback": {
+          "type": "boolean"
+        },
+        "localUsageStatistics": {
+          "type": "boolean"
+        },
+        "storeAudio": {
+          "const": false
+        },
+        "storeTranscripts": {
+          "const": false
+        }
+      }
+    }
+  }
+}

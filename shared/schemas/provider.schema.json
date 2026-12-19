@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peedy2495.github.io/viki/schemas/v1/provider.schema.json",
+  "title": "VIKI provider v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "kind",
+    "endpoint",
+    "model",
+    "auth",
+    "languageParameter",
+    "vocabularyParameter",
+    "maxAudioBytes",
+    "timeoutMs",
+    "audioMimeTypes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "kind": {
+      "enum": [
+        "mock",
+        "openai-compatible"
+      ]
+    },
+    "endpoint": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "auth": {
+      "enum": [
+        "none",
+        "bearer"
+      ]
+    },
+    "languageParameter": {
+      "enum": [
+        "language",
+        "languages",
+        "unsupported"
+      ]
+    },
+    "vocabularyParameter": {
+      "enum": [
+        "prompt",
+        "keywords",
+        "unsupported"
+      ]
+    },
+    "maxAudioBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000000
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 300000
+    },
+    "audioMimeTypes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "audio/wav",
+          "audio/mpeg",
+          "audio/flac",
+          "audio/ogg",
+          "audio/webm",
+          "audio/mp4"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}

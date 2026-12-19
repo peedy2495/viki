@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peedy2495.github.io/viki/schemas/v1/transcription-result.schema.json",
+  "title": "VIKI transcription-result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "text",
+    "detectedLanguage"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uuid"
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 100000
+    },
+    "detectedLanguage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "technical-documentation",
+  "name": "Technische Dokumentation",
+  "preview": true,
+  "punctuation": "preserve",
+  "appendSpace": false,
+  "postProcessing": {
+    "enabled": false
+  },
+  "replacements": []
+}
