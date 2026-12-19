@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "synthetic",
-  "name": "Synthetisches Testlayout",
+  "name": "Synthetic test layout",
   "locale": "de-DE",
   "direction": "ltr",
   "inputMode": "direct",
@@ -29,13 +29,13 @@
       [
         {
           "id": "microphone",
-          "label": "Mikrofon",
+          "label": "Microphone",
           "width": 1,
           "action": "microphone"
         },
         {
           "id": "space",
-          "label": "Leer",
+          "label": "Space",
           "width": 3,
           "action": "space"
         }

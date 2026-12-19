@@ -9,6 +9,36 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def stage_payload(stage, binary_dir):
+    for binary in ('vikid', 'vikictl'):
+        destination = stage / 'usr/bin' / binary
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(binary_dir / binary, destination)
+        destination.chmod(0o755)
+    for source, target in [
+        ('linux/packaging/systemd/viki.service', 'usr/lib/systemd/user/viki.service'),
+        ('linux/packaging/dbus/io.github.peedy2495.Viki1.service', 'usr/share/dbus-1/services/io.github.peedy2495.Viki1.service'),
+        ('LICENSE', 'usr/share/licenses/viki/LICENSE'),
+        ('LICENSE', 'usr/share/doc/viki/copyright'),
+    ]:
+        destination = stage / target
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / source, destination)
+    for directory in ('schemas', 'providers', 'profiles', 'layouts', 'vocabulary', 'locales'):
+        shutil.copytree(ROOT / 'shared' / directory, stage / 'usr/share/viki' / directory)
+
+    documentation = stage / 'usr/share/doc/viki'
+    for name in ('README.md', 'ARCHITECTURE.md', 'ROADMAP.md', 'CHANGELOG.md',
+                 'SECURITY.md', 'description.md', 'LICENSE'):
+        shutil.copy2(ROOT / name, documentation / name)
+    shutil.copytree(ROOT / 'docs', documentation / 'docs')
+    for platform in ('linux', 'android'):
+        (documentation / platform).mkdir()
+        shutil.copy2(ROOT / platform / 'README.md', documentation / platform / 'README.md')
+    # Preserve source-relative links without duplicating installed shared catalogs.
+    (documentation / 'shared').symlink_to('../../viki', target_is_directory=True)
+
+
 def build(output, binary_dir):
     version = (ROOT / 'VERSION').read_text().strip()
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
@@ -19,27 +49,10 @@ def build(output, binary_dir):
     if work.exists():
         shutil.rmtree(work)
     stage = work / 'stage'
-    for binary in ('vikid', 'vikictl'):
-        destination = stage / 'usr/bin' / binary
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(binary_dir / binary, destination)
-        destination.chmod(0o755)
-    for source, target in [
-        ('linux/packaging/systemd/viki.service', 'usr/lib/systemd/user/viki.service'),
-        ('linux/packaging/dbus/io.github.peedy2495.Viki1.service', 'usr/share/dbus-1/services/io.github.peedy2495.Viki1.service'),
-        ('README.md', 'usr/share/doc/viki/README.md'),
-        ('SECURITY.md', 'usr/share/doc/viki/SECURITY.md'),
-        ('linux/README.md', 'usr/share/doc/viki/LINUX.md'),
-        (f'docs/releases/{version}.md', 'usr/share/doc/viki/RELEASE.md'),
-    ]:
-        destination = stage / target
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / source, destination)
-    for directory in ('schemas', 'providers', 'profiles', 'layouts', 'vocabulary'):
-        shutil.copytree(ROOT / 'shared' / directory, stage / 'usr/share/viki' / directory)
+    stage_payload(stage, binary_dir)
 
     deb_root = work / 'deb'
-    shutil.copytree(stage, deb_root)
+    shutil.copytree(stage, deb_root, symlinks=True)
     (deb_root / 'DEBIAN').mkdir()
     control = (ROOT / 'linux/packaging/debian/control.in').read_text().replace('@VERSION@', version)
     (deb_root / 'DEBIAN/control').write_text(control)

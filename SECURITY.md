@@ -1,57 +1,54 @@
-# Sicherheit und Datenschutz
+# Security and privacy
 
-VIKI 0.0.1 ist ein Linux-Entwicklungsrelease mit manueller Vorschau. Die native
-Sprachpipeline und Paketierung sind begonnen; automatische Texteingabe und
-Android sind noch nicht implementiert. Geräte-/Live-API-Nachweise fehlen noch.
-`vikictl preview` gibt Text nur auf ausdrücklichen Aufruf aus; Terminal-Scrollback
-und eigene Umleitungen liegen anschließend außerhalb des flüchtigen Dienstspeichers.
-Ohne Abruf verfällt eine Vorschau nach fünf Minuten.
+VIKI 0.0.1 is a Linux development preview. Native voice processing and packaging
+have started; automatic text injection and Android are not implemented. Device
+and live API evidence is still missing. `vikictl preview` displays content only
+on an explicit call; terminal scrollback and user redirection are outside the
+transient service's control. Unread previews expire after five minutes.
 
-## Verbindliche Grenzen
+## Mandatory boundaries
 
-- Normale Tastatureingaben, umgebender Text, Zwischenablage und Passwörter werden
-  nicht automatisch extern verarbeitet. Manuelle Android-Eingabe bleibt offline.
-- Nur bewusst gestartete Sprachaufnahmen dürfen an den konfigurierten Anbieter;
-  Fachvokabular nur nach ausdrücklicher Konfiguration. Sichtbarer Aufnahmestatus,
-  Zeit-/Größenlimits und Abbruch sind Pflicht.
-- Passwortfelder sperren Spracheingabe, Cloud, Vorschläge, Lernen, Speicherung
-  und Logging. Kontext-/Feld-/App-Wechsel invalidiert laufende Sprachaufträge.
-- Ausgabe prüft unmittelbar vor Commit die gebundene Zielgeneration. Keine
-  Ausgabe in ein anderes Feld; keine automatische Nachrichtensendung.
-- Schlüssel in Linux Secret Service bzw. Android-Keystore-gestützt, keine
-  gemeinsam eingebauten APK-Schlüssel und kein Klartext-Fallback. Kryptografische
-  Primitive werden ausschließlich über etablierte Plattformbibliotheken verwendet.
-- Export enthält keine Geheimnisse oder Secret-Handles. Logs/Diagnose enthalten
-  keine Audioinhalte, Transkripte, Schlüssel, Header oder fremden Fehlerbodies.
-- Kein Root, keine pauschalen Leserechte auf physische Eingabegeräte. Berechtigungen
-  werden nur für konkret erforderliche Fähigkeiten angefordert.
-- TLS-Prüfung bleibt aktiv. Kein Redirect mit Audio oder Authorization; keine
-  Zugangsdaten in URL/Query. HTTP nur für ausdrücklich konfigurierte Loopback-Ziele.
-- Zwischenablage nur als ausdrücklicher Fallback. Optionales KI-Umschreiben hat
-  keinen Zugriff auf Befehle oder Tools. Transkripte sind Daten, keine Anweisungen.
+- Do not automatically process ordinary keystrokes, surrounding text, clipboard
+  content or passwords externally. Manual Android input must work offline.
+- Only deliberately started recordings may reach the selected provider; include
+  vocabulary only after explicit configuration. Visible capture status, time/size
+  limits and cancellation are mandatory.
+- Password fields disable voice/cloud processing, suggestions, learning, storage
+  and logging. Context/field/app changes invalidate active voice requests.
+- Check the bound target generation immediately before committing text. Never
+  insert into another field or automatically submit a message.
+- Use Linux Secret Service and Android Keystore-backed storage. No shared API
+  keys in APKs or plaintext fallback. Use established platform libraries for
+  cryptographic primitives.
+- Exports must not contain secrets or secret handles. Logs/diagnostics must not
+  contain audio, transcripts, keys, headers or foreign error response bodies.
+- No root access or blanket physical-input-device read permissions. Request
+  only permissions required for the selected capability.
+- Keep TLS verification enabled. Never redirect audio or Authorization headers;
+  no URL/query credentials. HTTP is limited to explicitly configured loopback.
+- Clipboard is an explicit fallback only. Optional AI rewriting has no access to
+  commands or tools. Treat transcripts as data, not executable instructions.
 
-## Bedrohungen und geplante Nachweise
+## Threats and planned evidence
 
-| Bedrohung | Schutzgrenze | Nachweis |
+| Threat | Boundary | Evidence |
 | --- | --- | --- |
-| Schlüssel im Export/Log | Geschützter Speicher, strenge Datenfelder, lokale Fehlercodes | Export-Negativfälle vorhanden; native Log-Prüfung folgt |
-| Ausgabe in fremdes Feld | Sitzungs-/Zielgeneration, Prüfung vor Commit, Abbruch | Vertrag vorhanden; Race-/Gerätetests folgen |
-| Stille Übertragung manueller Eingaben | Getrennter Offline- und Sprachpfad, Transport-Allowlist | Vertrag vorhanden; Netzwerk-Instrumentierung folgt |
-| Unkontrollierte Kosten | Expliziter Start, kein Auto-Retry, Limits | Vertrag vorhanden; Transporttests folgen |
-| Unberechtigte Eingabe | Fähigkeitserkennung, minimale Rechte, keine blinden Fallbacks | Vertrag vorhanden; Desktoptests folgen |
-| Schädliche/importierte Daten | Strenge Schemas, Referenzprüfung, atomarer Import | Schemas/Prüfwerkzeug vorhanden; nativer Import folgt |
+| Keys in export/log | Protected storage, strict fields, local error codes | Export negative vectors exist; full native log checks remain open |
+| Output to another field | Session/target generation, pre-commit validation, cancellation | Contract exists; race/device tests remain open |
+| Silent manual-input upload | Separate offline/voice paths, transport allowlist | Contract exists; network instrumentation remains open |
+| Uncontrolled cost | Explicit start, no automatic retry, limits | Contract exists; full transport tests remain open |
+| Unauthorized input | Capability probes, minimal rights, no blind fallback | Contract exists; desktop tests remain open |
+| Malformed imported data | Strict schemas, reference checks, atomic import | Schemas/tooling exist; native import remains open |
 
-Audio ist nur für die aktive Sitzung im Speicher vorgesehen. Soweit ein
-nativer Codec später eine temporäre Datei benötigt, ist dies eine explizit
-zu prüfende Architekturänderung mit restriktiven Rechten und Fehlerbereinigung.
-Speicherfreigabe allein garantiert kein physisches Überschreiben aller Kopien.
-Nach einem Upload gelten zusätzlich die Datenregeln des gewählten Anbieters;
-ein lokaler Abbruch kann eine externe Verarbeitung nicht rückgängig machen.
+Audio belongs in memory only for the active session. A future codec requiring
+an audio temporary file would need an explicit architecture review, restrictive
+permissions and error cleanup. Releasing memory does not guarantee physically
+overwriting every copy. After upload, provider data-handling rules also apply;
+local cancellation cannot undo external processing.
 
-## Sicherheitsmeldungen
+## Reporting
 
-Keine echten Schlüssel, Aufnahmen oder privaten Texte in öffentliche Issues
-stellen. Für vertrauliche Meldungen GitHub Private Vulnerability Reporting
-verwenden, sofern im Repository verfügbar. Ein privater Meldekanal ist noch
-nicht bestätigt; bei fehlendem Kanal zunächst nur vertraulichen Kontakt anfragen,
-ohne Details offenzulegen. Eine Reaktionsfrist ist noch nicht zugesichert.
+Do not put real keys, recordings or private text in public issues. Use GitHub
+Private Vulnerability Reporting for confidential reports if enabled. A private
+reporting channel has not yet been confirmed; if absent, request confidential
+contact first without disclosing details. No response-time commitment is made yet.

@@ -75,15 +75,22 @@ jobs:
           sudo apt-get install -y ./dist/*.deb
           vikid --version
           vikictl --version
+          cmp LICENSE /usr/share/licenses/viki/LICENSE
+          cmp LICENSE /usr/share/doc/viki/copyright
+          cmp shared/locales/de.json /usr/share/viki/locales/de.json
+          test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"
           dbus-run-session -- python linux/tests/smoke.py --bin-dir /usr/bin
           dpkg-deb --contents dist/*.deb
           rpm -qpl dist/*.rpm
       - name: Test RPM installation on Fedora 45
         run: |
-          docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/linux/tests:/tests:ro" fedora:45 bash -euc '
-            dnf install -y /packages/*.rpm python3 dbus-daemon
+          docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/linux/tests:/tests:ro" -v "$PWD/LICENSE:/license.expected:ro" -v "$PWD/shared/locales:/locales.expected:ro" fedora:45 bash -euc '
+            dnf --setopt=tsflags= install -y /packages/*.rpm python3 dbus-daemon diffutils
             vikid --version
             vikictl --version
+            cmp /license.expected /usr/share/licenses/viki/LICENSE
+            cmp /locales.expected/de.json /usr/share/viki/locales/de.json
+            test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"
             dbus-run-session -- python3 /tests/smoke.py --bin-dir /usr/bin
           '
       - name: Preserve release files

@@ -1,42 +1,41 @@
-# VIKI für Android
+# VIKI for Android
 
-Status: Native IME-Architektur spezifiziert, keine App oder APK implementiert.
-Angestrebtes Minimum: Android 9 / API 28.
+Status: native IME architecture specified; no app or APK implemented.
+Intended minimum: Android 9 / API 28.
 
-| Verzeichnis | Geplante Verantwortung |
+| Directory | Planned responsibility |
 | --- | --- |
-| app | Compose-Einstellungen, Berechtigungen, Keystore und DataStore |
-| keyboard | InputMethodService, InputConnection und native Tastatur-View |
-| layouts | Build-Anbindung der gemeinsamen deklarativen Layoutdaten |
-| themes | Plattformabhängige Farben und Darstellung |
-| tests | Spätere JVM-, Instrumentierungs- und IME-Tests |
+| app | Compose settings, permissions, Keystore and DataStore |
+| keyboard | InputMethodService, InputConnection and native keyboard View |
+| layouts | Build integration of shared declarative layout data |
+| themes | Platform colors and rendering |
+| tests | Future JVM, instrumentation and IME tests |
 
 ## Build
 
-Noch keine Gradle-Konfiguration oder Android-Manifeste vorhanden. Vor Phase 3
-werden aktuelle stabile SDK-, Kotlin-, Compose-, Gradle- und Plugin-Versionen
-gegen API 28 geprüft und festgeschrieben. Es wird keine ungetestete Build-
-Kompatibilität behauptet. Quellen und offene Prüfung siehe
-[docs/sources.md](../docs/sources.md).
+There is no Gradle configuration or Android manifest yet. Before phase 3, verify
+and pin current stable SDK, Kotlin, Compose, Gradle and plugin versions against
+API 28. No untested build compatibility is claimed. See
+[docs/sources.md](../docs/sources.md) for sources and outstanding verification.
 
 ## Tests
 
-Im Repository-Stamm nach dem Setup aus der [Haupt-README](../README.md):
+After the setup in the [main README](../README.md), from the repository root:
 
 ```sh
 .venv/bin/python scripts/validate.py
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Diese Tests prüfen gemeinsame Verträge, keine Android-Funktion. Spätere
-Gerätetests müssen Passwortsperren, EditorInfo/InputType, Offline-Eingabe,
-IME-Neustart und Feld-/App-Wechsel während laufender Transkription nachweisen.
-Layouts werden aus `shared/layouts` eingebunden, nicht dupliziert.
+These check shared contracts, not Android functionality. Device tests must
+cover passwords, EditorInfo/InputType, offline input, IME restarts and field/app
+changes during transcription. Layouts will come from `shared/layouts`, without
+manually maintained copies. Application strings will use native Android resources
+with shared catalog keys; no Android runtime integration is implemented yet.
 
 ## Installation
 
-Noch keine APK vorhanden; keine Tastatur aktivierbar. Die spätere Anleitung
-erläutert APK-Installation, Aktivierung als Eingabemethode, Wechsel zur vorherigen
-Tastatur und bedarfsgerechte Mikrofonfreigabe. Kein Root oder Accessibility-
-Service ist für die normale Eingabe vorgesehen. Kein gemeinsamer API-Schlüssel
-wird im APK ausgeliefert.
+No APK or activatable keyboard exists yet. The future guide must explain APK
+installation, IME activation, switching back and on-demand microphone permission.
+Neither root nor Accessibility Service is required for ordinary input. No shared
+API key will be embedded in the APK.

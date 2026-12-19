@@ -1,14 +1,16 @@
-# VIKI für Linux – 0.0.1
+# VIKI for Linux
 
-Erster Entwicklungsstand aus Phase 2: nativer Rust-Sitzungsdienst und CLI,
-PipeWire-Aufnahme, konfigurierbarer Transkriptionsadapter und manuelle Vorschau.
-Automatische Texteingabe und ein vollständiges Linux-MVP sind noch offen.
+Initial phase-2 development preview: native Rust session service/CLI, diagnostics,
+PipeWire capture, configurable transcription and explicit terminal preview.
+Automatic text insertion and the complete Linux MVP remain open. See
+[released 0.0.1](../docs/releases/0.0.1.md) and [unreleased changes](../CHANGELOG.md).
+The project is [MIT licensed](../LICENSE).
 
 ## Build
 
-Benötigt werden die in `rust-toolchain.toml` festgelegte Rust-Version 1.100.0,
-C-Compiler und Linker. Cargo.lock bindet die Rust-Abhängigkeiten. Python ist nur
-für Entwicklungstests und Paketierung erforderlich, nicht zur Nutzung.
+Use Rust 1.100.0 from rust-toolchain.toml, a C compiler and linker. Cargo.lock
+pins Rust dependencies. Python is needed for development tests and packaging,
+not application use. Ensure Cargo is on PATH after installing Rust.
 
 ```sh
 cargo build --workspace --release --locked
@@ -16,37 +18,42 @@ cargo build --workspace --release --locked
 ./target/release/vikictl --version
 ```
 
-Das Quellpaket enthält alle getrackten Dateien des Release-Commits. Beim ersten
-Build lädt Cargo die gebundenen Crates; ein Offline-Vendorpaket ist noch nicht enthalten.
+Source archives include tracked release sources. Cargo downloads locked crates
+on the first build; there is no vendored offline crate bundle yet.
 
 ## Installation
 
-Release-Dateien und SHA256SUMS/SHA512SUMS von GitHub herunterladen und prüfen.
-DEB ist für x86_64-Systeme mit glibc ab 2.39 vorgesehen (Ubuntu 24.04+), RPM wird
-auf Fedora 45 geprüft. Es werden keine Eingabegruppen oder udev-Regeln verändert
-und kein Service automatisch aktiviert. Keine Anwendung startet bei der Installation.
+Download release files and SHA256SUMS/SHA512SUMS from GitHub and verify them.
+DEB targets x86_64/glibc 2.39+ (Ubuntu 24.04+); RPM installation is tested on
+Fedora 45. Packages do not modify input groups/udev rules or automatically enable
+VIKI. No VIKI process starts during installation.
 
 ```sh
-# Ubuntu/Debian mit kompatibler glibc
+# Ubuntu/Debian with compatible glibc
 sudo apt install ./viki_0.0.1_amd64.deb
 # Fedora
 sudo dnf install ./viki-0.0.1-1.x86_64.rpm
 ```
 
-Die Paketverwaltung installiert PipeWire-Werkzeuge und Secret-Service-Hilfsmittel.
-Ein laufender Benutzer-D-Bus, PipeWire und Desktop-Benachrichtigungsdienst sind
-für tatsächliche Aufnahme nötig. Die Desktopbenachrichtigung enthält keine Texte
-oder Schlüssel; bei Nichterreichbarkeit wird keine Aufnahme begonnen.
+Package dependencies supply PipeWire/Secret Service tools. Real capture also
+requires the user session bus, running PipeWire and desktop notifications. Status
+notifications contain no transcript or key; recording fails if the notification
+service is unreachable.
 
-## Sicherer Demo-Einstieg
+Current package builds include the MIT notice at
+/usr/share/licenses/viki/LICENSE and /usr/share/doc/viki/copyright, complete
+linked documentation and the shared message catalogs. The original 0.0.1 release
+files are not replaced by unreleased language/licensing changes.
 
-In einem Terminal ohne laufenden VIKI-Dienst:
+## Safe demo
+
+In a terminal without another running VIKI service:
 
 ```sh
 vikid --demo --max-seconds 10
 ```
 
-In einem zweiten Terminal derselben Sitzung:
+In another terminal in the same session:
 
 ```sh
 vikictl doctor
@@ -58,37 +65,53 @@ vikictl preview
 vikictl cancel
 ```
 
-Status kann zunächst `transcribing` zeigen; Vorschau erst bei `preview` abrufen.
-Der Demo-Modus nutzt weder Mikrofon noch Netz und liefert gekennzeichneten
-synthetischen Text. `preview` liest die Vorschau einmalig und verwirft danach
-bereits die Dienstkopie; ohne Abruf verfällt sie nach fünf Minuten.
+Status can briefly be transcribing; read preview only once it reaches preview.
+Demo uses neither microphone nor network, returning marked synthetic text.
+Preview consumes the service copy; unread content expires after five minutes.
 
-## Provider konfigurieren
+## UI language
 
-Die Beispieldateien unter `/usr/share/viki/providers/` enthalten keine Geheimnisse.
-`openai.example.json` oder `local.example.json` nach
-`${XDG_CONFIG_HOME:-$HOME/.config}/viki/provider.json` kopieren. Endpunkt, Modell
-und tatsächlich unterstützte Parameter prüfen; Konfiguration wird beim Dienststart
-gelesen. Remote-HTTP, URL-Zugangsdaten, Queries und Redirects sind gesperrt.
-Der erste Release unterstützt WAV-Aufnahmen und optionale Sprache über
-`vikid --language de`; Vokabular-/Profiloberfläche und Import folgen später.
-Proxy-Umgebungsvariablen werden vom Provider-Client nicht verwendet.
+Current main uses shared English/German catalogs for CLI help, status, guidance,
+errors and notifications. English is always the fallback for unsupported system
+languages or missing translations. Regional German variants use the German base
+catalog. Select the first nonempty VIKI_UI_LANGUAGE, LC_ALL, LC_MESSAGES or LANG;
+C/POSIX uses English. An unsupported explicit override falls back to English.
 
-API-Schlüssel ausschließlich im Linux Secret Service hinterlegen:
+```sh
+VIKI_UI_LANGUAGE=de vikictl --help
+VIKI_UI_LANGUAGE=en vikictl doctor
+VIKI_UI_LANGUAGE=de vikid --demo
+```
+
+CLI and daemon use their own environment. Set the user service environment if
+notifications need a different language. Rebuild to change embedded catalogs;
+editing installed JSON is not hot reload. Command names, flags and IPC codes
+remain English. UI choice never changes transcription language/content or layout.
+Full policy and Android boundary: [localization](../docs/localization.md).
+
+## Provider configuration
+
+Examples in /usr/share/viki/providers/ have no secrets. Copy openai.example.json
+or local.example.json to ${XDG_CONFIG_HOME:-$HOME/.config}/viki/provider.json.
+Check endpoint, model and actually supported parameters. Configuration is read
+at service startup. Reject remote HTTP, userinfo, query and redirects.
+Current capture is WAV; `vikid --language de` fixes transcription language,
+independently of UI locale. Vocabulary/profile UI and import are future work.
+Provider clients do not use proxy environment variables.
+
+Store keys only in Linux Secret Service:
 
 ```sh
 secret-tool store --label='VIKI transcription provider' application viki provider openai
 ```
 
-Der Befehl fragt den Schlüssel über Standardeingabe ab; er gehört nicht in die
-Kommandozeile, Konfigurationsdatei oder Shell-History. `openai` muss der ID in
-provider.json entsprechen. Secret Service muss für VIKI zugänglich sein;
-Schlüssel werden nicht exportiert und bei Fehlern nicht angezeigt.
+Enter the key through standard input, not a command argument, config file or
+shell history. The provider ID (openai here) must match provider.json. Secret
+Service must be accessible; keys are neither exported nor printed on error.
 
-Der bewusst gestartete Befehl `vikictl start` kann bei real konfiguriertem Provider
-Audio hochladen und Kosten verursachen. Die Projekt-Tests tun dies niemals.
-Für eigene Loopback-Server kann `auth: none` gewählt werden, sofern der Server
-keine Authentifizierung benötigt. HTTP ist nur auf localhost/numerischem Loopback erlaubt.
+With a real provider, deliberate vikictl start may upload audio and incur costs.
+Project tests never do this. Local servers may use auth=none if supported;
+plain HTTP is restricted to localhost/numeric loopback.
 
 ```sh
 systemctl --user daemon-reload
@@ -96,29 +119,25 @@ systemctl --user start viki.service
 vikictl doctor
 ```
 
-Optional `systemctl --user enable viki.service` für spätere Sitzungen. Bei
-manuellem Start des Dienstes vorher einen bestehenden Benutzer-Service stoppen.
-Änderungen an provider.json benötigen einen Neustart des Dienstes.
+Optionally enable viki.service for later sessions. Stop an existing user service
+before a manual daemon start. Restart after provider.json changes.
 
-## Bedienung und Shortcuts
+## Controls and shortcuts
 
-`start` beginnt Aufnahme, `stop` beendet sie und startet Transkription, `cancel`
-verwirft den aktiven Auftrag. `toggle` startet aus idle/error und stoppt während
-recording; in transcribing/preview meldet es busy. `start` darf eine ungenutzte
-Vorschau durch eine neue Sitzung ersetzen. Keine automatischen Upload-Wiederholungen.
+Start records, Stop ends capture and transcribes, Cancel discards active work.
+Toggle starts from idle/error and stops recording; it is busy in transcribing/
+preview. Start may replace an unused preview. No automatic upload retries.
 
-Desktop-Shortcuts manuell auf `vikictl toggle` und `vikictl cancel` legen. Der
-Dienst liest keine physischen Eingabegeräte. Aufnahmezustand steht in `status`
-und der Desktopbenachrichtigung; maximale Dauer standardmäßig 60 Sekunden,
-konfigurierbar per `vikid --max-seconds 1..600`. „Nicht stören“ kann Desktopmeldungen
-unterdrücken; daher Aufnahmezustand aktiv kontrollieren.
+Manually bind vikictl toggle/cancel in desktop settings. VIKI does not read
+physical input devices. Monitor status and desktop notifications; the default
+limit is 60 seconds, configurable through `vikid --max-seconds 1..600`.
+Do Not Disturb may hide notifications, so monitor recording status deliberately.
 
-Es gibt noch keinen sicheren Ziel-/Fokusadapter und daher keine virtuelle
-Texteingabe, kein automatisches Absenden und keinen automatischen Clipboard-
-Fallback. Explizites `preview` zeigt Text im Terminal und kann durch Terminal-
-Scrollback oder eigene Umleitung gespeichert werden. Terminal-Steuerzeichen
-werden escaped; Unicode und normale Zeilenumbrüche bleiben sichtbar.
-Qt-GUI, Layoutwechselüberwachung und Portalkürzel folgen im weiteren Phase-2-Ausbau.
+There is no reliable target/focus adapter and therefore no virtual insertion,
+automatic submission or automatic clipboard fallback. Explicit preview prints
+to the calling terminal; scrollback/redirection can retain that content. Escape
+terminal controls while preserving Unicode and ordinary newlines. Qt GUI,
+layout watching and portal shortcuts remain phase-2 work.
 
 ## Tests
 
@@ -132,24 +151,23 @@ cargo build --workspace --locked
 dbus-run-session -- python3 linux/tests/smoke.py --bin-dir target/debug
 ```
 
-Der isolierte D-Bus-Test verwendet nur Demo-Audio/-Antworten und keine echte
-Aufnahme oder Provider-API. Transporttests prüfen Allowlist/Antwortnormalisierung
-in Prozess, noch keinen tatsächlichen HTTP-Upload. Geräte-/Desktop-/Live-API-
-Nachweise stehen separat in der [Kompatibilitätsmatrix](../docs/compatibility.md).
+Private D-Bus tests use demo audio/responses only. They verify English/German CLI
+and English fallback, not desktop notification rendering. Provider tests inspect
+fields/normalization in process, not real HTTP uploads. Device/live API evidence
+is separate in the [compatibility matrix](../docs/compatibility.md).
 
-## Paketierung und Release
+## Packaging and releases
 
-Auf einem x86_64-Linux mit dpkg-deb, rpmbuild, Python und den getesteten Binaries:
+On x86_64 Linux with dpkg-deb, rpmbuild, Python and tested release binaries:
 
 ```sh
 python3 scripts/package.py
 python3 scripts/release_assets.py
 ```
 
-Das Quellarchiv verwendet ausschließlich HEAD, daher vor Paketierung einen
-sauberen, committed Stand verwenden. `SOURCE_DATE_EPOCH` auf den Commitzeitpunkt
-setzen. GitHub Actions führt Builds, Tests, Installation auf Ubuntu/Fedora und
-Hashprüfung aus. Ein Tag `v0.0.1` veröffentlicht erst nach erfolgreichen Prüfungen
-alle Dateien unter `dist/` als Prerelease. Nachfolgende Tags müssen zur VERSION
-und Workspace-Version passen; passende Release-Notizen sind erforderlich.
-Details: [Release 0.0.1](../docs/releases/0.0.1.md).
+Source archives use committed HEAD; begin from a clean committed tree. Set
+SOURCE_DATE_EPOCH to the commit timestamp. GitHub Actions builds, tests, installs
+on Ubuntu/Fedora, checks MIT notices/catalogs and verifies hashes. A matching
+version tag publishes only after all checks pass. Future tags must match VERSION
+and Cargo workspace version and have release notes. Pushing main alone does
+not replace or create a release. See [0.0.1](../docs/releases/0.0.1.md).

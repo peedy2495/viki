@@ -1,32 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- Use English for repository documentation, specification, comments and development metadata.
+- Add shared English/German application catalogs, locale selection and English fallback;
+  keep transcription language and content independent of the UI locale.
+- Localize Linux CLI presentation/help and desktop notifications while preserving
+  stable command names, IPC identifiers and diagnostic/error codes.
+- Adopt the MIT license and include its notice in source, DEB and RPM packages.
+- Preserve installed documentation links through complete documentation staging
+  and a shared-data symlink; retain that symlink in DEB payloads.
+- Flush explicit terminal preview output before process exit.
+- Record the pre-push structural review in docs/structure-review.md.
+
 ## 0.0.1 – 2026-12-19
 
-- Phase 2 begonnen: native Rust-CLI und Sitzungs-D-Bus-Dienst, Diagnose und
-  abbrechbare Sprachpipeline mit flüchtiger PipeWire-Aufnahme.
-- Mock- und OpenAI-kompatibler Transkriptionsadapter mit Secret Service, Limits,
-  Redirect-Verbot und redigierten Fehlercodes.
-- Explizite einmalige Terminalvorschau über privaten Dateideskriptor; automatische
-  Texteingabe bleibt ohne verlässliche Fokusidentität gesperrt.
-- Native Unit- und isolierte D-Bus-Tests mit synthetischen Daten.
-- GitHub Actions baut und prüft DEB/RPM für x86_64, Quellarchiv aus Release-Commit
-  und SHA-256-/SHA-512-Dateien. Tags veröffentlichen geprüfte Prereleases.
+- Begin phase 2 with native Rust CLI/session service, diagnostics and cancellable
+  voice processing using bounded, transient PipeWire capture.
+- Add mock/OpenAI-compatible transcription adapters with Secret Service,
+  limits, redirect rejection and redacted error codes.
+- Add explicit single-use terminal preview through a private file descriptor;
+  automatic text injection remains disabled without reliable focus identity.
+- Add native unit tests and private D-Bus tests with synthetic data.
+- Build/test x86_64 DEB/RPM, release-commit source archive and SHA-256/SHA-512
+  files through GitHub Actions. Tags publish verified prereleases.
 
-## Grundlagen vor 0.0.1
+## Foundations before 0.0.1
 
-### 2026-12-19 – Phase 1: Grundlagen
+### 2026-12-19 – Phase 1
 
-- Vollständige Monorepository-Struktur für Linux, Android und gemeinsame Daten angelegt.
-- Architektur, neun Linux-Backend-Verträge, CLI-/D-Bus-Schnittstelle und
-  Android-Kontext-/Lebenszyklusgrenzen dokumentiert.
-- Acht JSON-Schema-v1-Verträge, sieben Profilvorlagen, Providerbeispiele und
-  synthetische Layout-/Vokabular-/Request-/Result-/Fehlerdaten erstellt.
-- Provider-Spezifikation einschließlich Übertragungs-Allowlist, Endpunktsicherheit,
-  Geheimnisgrenzen, Abbruch, Limits und Fehlercodes definiert.
-- Offline-Vertragsvalidator, positive/negative Testvektoren und Akzeptanztests ergänzt.
-- Sicherheitsanforderungen, Teststrategie, Kompatibilitätsmatrix, Plattformanleitungen
-  und Arbeitsregeln dokumentiert. Keine native Anwendung oder Folgephase implementiert.
+- Create the complete Linux, Android and shared-data monorepository structure.
+- Document architecture, nine Linux backend contracts, CLI/D-Bus interface and
+  Android context/lifecycle boundaries.
+- Add eight v1 JSON Schema contracts, seven profile templates, provider examples
+  and synthetic layout, vocabulary, request, result and error data.
+- Specify provider field allowlist, endpoint security, secret boundaries,
+  cancellation, limits and error codes.
+- Add offline contract validation, positive/negative vectors and acceptance tests.
+- Document security, test strategy, compatibility, platform instructions and
+  working rules; no native application or subsequent phase was implemented then.
 
-### 2026-12-19 – Initialisierung
+### 2026-12-19 – Initialization
 
-- Öffentliches GitHub-Repository mit Projektspezifikation, README und `.gitignore` angelegt.
+- Create a public GitHub repository with the specification, README and `.gitignore`.

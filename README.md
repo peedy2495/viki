@@ -2,52 +2,46 @@
 
 **Your voice is your keyboard.**
 
-VIKI ist ein geplantes plattformübergreifendes Open-Source-Projekt für
-systemweite Spracheingabe unter Linux und eine native Android-Tastatur mit
-integrierter Spracherkennung.
+VIKI is a cross-platform open-source project for system-wide voice input on
+Linux and a native Android keyboard with integrated speech recognition.
+The authoritative requirements and development phases are in
+[description.md](description.md).
 
-Die verbindliche Projektbeschreibung mit Anforderungen und Entwicklungsphasen
-steht in [description.md](description.md).
+## Project status
 
-## Projektstatus
+Phase 1 is complete: monorepository, architecture, interfaces, versioned data
+formats, provider specification and test strategy with offline contract checks.
 
-Phase 1 – Grundlagen ist abgeschlossen: Monorepository, Architektur,
-Schnittstellen, versionierte Datenformate, Provider-Spezifikation und
-Teststrategie mit ausführbarer Offline-Vertragsprüfung.
+Phase 2 started with development release **0.0.1**: a native Linux service,
+CLI, diagnostics, PipeWire capture and transcription with explicit terminal
+preview. Automatic text injection, focus adapters and the Qt GUI remain open.
+Android and subsequent expansion phases have not started.
 
-Phase 2 ist mit Entwicklungsrelease **0.0.1** begonnen: nativer Linux-Dienst,
-CLI, Diagnose, PipeWire-Aufnahme und Transkription mit expliziter Terminalvorschau.
-Automatische Texteingabe, Fokusadapter und Qt-GUI sind noch offen. Android und
-die weiteren Ausbauphasen sind nicht begonnen.
+[Downloads](https://github.com/peedy2495/viki/releases) include DEB, RPM, a source
+archive and SHA-256/SHA-512 checksums. See the
+[0.0.1 scope and limitations](docs/releases/0.0.1.md).
 
-[Downloads und Release-Dateien](https://github.com/peedy2495/viki/releases)
-mit DEB, RPM, Quellarchiv und SHA-256-/SHA-512-Prüfsummen;
-[Umfang und Einschränkungen von 0.0.1](docs/releases/0.0.1.md).
+1. Foundations – complete
+2. Linux MVP – in progress
+3. Android MVP – planned
+4. Expansion – planned
+5. Publication – planned, with initial Linux packaging brought forward
 
-Die geplanten Phasen sind:
+Further phases require a separate request. See [ROADMAP.md](ROADMAP.md) and
+[CHANGELOG.md](CHANGELOG.md).
 
-1. Grundlagen – abgeschlossen
-2. Linux MVP – in Arbeit
-3. Android MVP
-4. Ausbau
-5. Veröffentlichung
+## Documentation
 
-Weitere Phasen beginnen erst nach einem gesonderten Auftrag. Details stehen
-in [ROADMAP.md](ROADMAP.md) und [CHANGELOG.md](CHANGELOG.md).
+- [Architecture](ARCHITECTURE.md) and [interfaces](docs/interfaces.md)
+- [Data formats](docs/data-formats.md) and [provider contract](shared/providers/SPEC.md)
+- [Test strategy](docs/test-strategy.md) and [compatibility](docs/compatibility.md)
+- [Linux](linux/README.md) and [Android](android/README.md)
+- [Localization](docs/localization.md) and [security](SECURITY.md)
 
-## Einstieg
+## Validate the foundations
 
-- [Architektur](ARCHITECTURE.md) und [Schnittstellen](docs/interfaces.md)
-- [Datenformate](docs/data-formats.md) und [Providervertrag](shared/providers/SPEC.md)
-- [Teststrategie](docs/test-strategy.md) und [Kompatibilitätsmatrix](docs/compatibility.md)
-- [Linux](linux/README.md) und [Android](android/README.md)
-- [Sicherheit und Datenschutz](SECURITY.md)
-
-## Grundlagen prüfen
-
-Benötigt wird Python ab 3.11. Die Entwicklungsabhängigkeiten werden einmalig
-installiert; die anschließenden Vertragsprüfungen benötigen kein Netzwerk,
-keine Zugangsdaten und keinen API-Aufruf.
+Python 3.11 or later is required for development checks only. Install dependencies
+once; subsequent contract checks need no network, credentials or provider call.
 
 ```sh
 python3 -m venv .venv
@@ -56,12 +50,18 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Die acht JSON-Schemas werden mit positiven und negativen synthetischen
-Beispielen geprüft. Python ist kein Bestandteil der geplanten Anwendungen.
-Die Verzeichnisstruktur entspricht der Spezifikation. Native Build-, Nutzungs-
-und Testbefehle stehen in [linux/README.md](linux/README.md). GitHub Actions
-baut und prüft Linux-Pakete; Android-Unterordner enthalten weiterhin Platzhalter.
+JSON schemas and catalogs have positive/negative synthetic examples. Python is
+not a runtime dependency of the applications. Native build, usage and test
+commands are in [linux/README.md](linux/README.md). GitHub Actions builds and tests
+Linux packages; Android directories remain placeholders.
 
-## Lizenz
+## Project language
 
-Eine Open-Source-Lizenz wurde noch nicht festgelegt.
+Repository documentation, code comments and development metadata use English.
+Applications use localized message catalogs with English fallback. UI language,
+keyboard layout and transcription language are independent; multilingual test
+content and layout data are intentional exceptions to the repository language.
+
+## License
+
+VIKI is available under the [MIT license](LICENSE).

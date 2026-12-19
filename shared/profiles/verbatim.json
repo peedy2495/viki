@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "verbatim",
-  "name": "Wörtliche Transkription",
+  "name": "Verbatim transcription",
   "preview": true,
   "punctuation": "preserve",
   "appendSpace": false,

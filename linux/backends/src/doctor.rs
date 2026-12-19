@@ -20,7 +20,7 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
         match env::var("XDG_SESSION_TYPE").as_deref() {
             Ok("wayland") => "wayland",
             Ok("x11") => "x11",
-            _ => "unknown",
+            _ => "diag.unknown",
         }
         .into(),
     );
@@ -34,31 +34,19 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
         ]
         .into_iter()
         .find(|name| desktop.split(':').any(|part| part == *name))
-        .unwrap_or("unknown")
+        .unwrap_or("diag.unknown")
         .into(),
     );
-    result.insert(
-        "compositor".into(),
-        "unknown: protocol probes pending".into(),
-    );
-    result.insert(
-        "keyboard-layout".into(),
-        "unknown: no layout backend enabled".into(),
-    );
-    result.insert(
-        "text-input".into(),
-        "disabled: reliable target identity unavailable; manual preview only".into(),
-    );
-    result.insert(
-        "shortcuts".into(),
-        "desktop configuration: bind vikictl toggle/cancel".into(),
-    );
+    result.insert("compositor".into(), "diag.unknown-compositor".into());
+    result.insert("keyboard-layout".into(), "diag.unknown-layout".into());
+    result.insert("text-input".into(), "diag.no-text-input".into());
+    result.insert("shortcuts".into(), "diag.shortcuts".into());
     result.insert(
         "audio-command".into(),
         if executable("pw-record") {
-            "available"
+            "diag.available"
         } else {
-            "missing: install PipeWire utilities"
+            "diag.missing-audio"
         }
         .into(),
     );
@@ -79,21 +67,15 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
     result.insert(
         "pipewire".into(),
         if audio {
-            "reachable"
+            "diag.reachable"
         } else {
-            "unavailable or not verified"
+            "diag.unverified"
         }
         .into(),
     );
-    result.insert(
-        "microphone".into(),
-        "not opened: verify permission with an explicit recording".into(),
-    );
-    result.insert("uinput".into(), "not requested: disabled backend".into());
-    result.insert(
-        "wayland-protocols".into(),
-        "not probed; no support inferred from environment".into(),
-    );
+    result.insert("microphone".into(), "diag.microphone".into());
+    result.insert("uinput".into(), "diag.no-uinput".into());
+    result.insert("wayland-protocols".into(), "diag.protocols".into());
     let names: Vec<String> = if let Some(connection) = connection {
         let query = async {
             let proxy = zbus::Proxy::new(
@@ -122,9 +104,9 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
         result.insert(
             key.into(),
             if names.iter().any(|entry| entry == name) {
-                "running; capabilities not verified"
+                "diag.service-running"
             } else {
-                "not running; activation may be possible"
+                "diag.service-stopped"
             }
             .into(),
         );

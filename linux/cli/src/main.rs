@@ -1,37 +1,11 @@
-use clap::{Parser, Subcommand};
+mod options;
+use options::{Action, Options};
 use std::collections::BTreeMap;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use viki_core::i18n::Locale;
 use viki_core::{BUS, INTERFACE, PATH};
 
-#[derive(Parser)]
-#[command(
-    version,
-    about = "Control VIKI; automatic text injection is disabled in 0.0.1"
-)]
-struct Options {
-    #[command(subcommand)]
-    command: Action,
-}
-
-#[derive(Subcommand)]
-enum Action {
-    /// Start an explicitly requested recording (or a configured synthetic demo).
-    Start,
-    /// Start or stop recording; suitable for a desktop shortcut.
-    Toggle,
-    /// Stop recording and transcribe; does not type or send text.
-    Stop,
-    /// Cancel and discard transient audio/preview.
-    Cancel,
-    /// Display the transient transcript explicitly, then discard the daemon copy.
-    Preview,
-    /// Display state and session ID, never text or secrets.
-    Status,
-    /// Probe capabilities without opening the microphone or contacting a provider.
-    Doctor,
-}
-
-async fn run(options: Options) -> Result<(), &'static str> {
+async fn run(options: Options, locale: Locale) -> Result<(), &'static str> {
     let connection = zbus::Connection::session()
         .await
         .map_err(|_| "session-bus-unavailable")?;
@@ -45,16 +19,17 @@ async fn run(options: Options) -> Result<(), &'static str> {
                 proxy.call("Doctor", &()).await;
             if let Ok(remote) = remote {
                 diagnostics.extend(remote);
-                diagnostics.insert("daemon".into(), "reachable".into());
+                diagnostics.insert("daemon".into(), "diag.reachable".into());
             } else {
-                diagnostics.insert(
-                    "daemon".into(),
-                    "unavailable: start vikid or systemctl --user start viki".into(),
-                );
+                diagnostics.insert("daemon".into(), "diag.daemon-unavailable".into());
             }
         }
         for (key, value) in diagnostics {
-            println!("{key}: {value}");
+            println!(
+                "{}: {}",
+                locale.text(&format!("doctor.{key}")),
+                locale.diagnostic(&key, &value)
+            );
         }
         return Ok(());
     }
@@ -69,8 +44,8 @@ async fn run(options: Options) -> Result<(), &'static str> {
                 "Toggle"
             };
             let id: String = proxy.call(method, &()).await.map_err(bus_error)?;
-            println!("session: {id}");
-            eprintln!("VIKI: vikictl status / stop / cancel; result: vikictl preview");
+            println!("{}: {id}", locale.text("cli.session"));
+            eprintln!("{}", locale.text("cli.controls"));
         }
         Action::Stop | Action::Cancel => {
             let method = if matches!(options.command, Action::Stop) {
@@ -86,7 +61,12 @@ async fn run(options: Options) -> Result<(), &'static str> {
         Action::Status => {
             let (state, id): (String, String) =
                 proxy.call("GetStatus", &()).await.map_err(bus_error)?;
-            println!("state: {state}\nsession: {id}");
+            println!(
+                "{}: {}\n{}: {id}",
+                locale.text("cli.state"),
+                locale.state(&state),
+                locale.text("cli.session")
+            );
         }
         Action::Preview => {
             let fd: zbus::zvariant::OwnedFd =
@@ -103,14 +83,16 @@ async fn run(options: Options) -> Result<(), &'static str> {
             }
             let text = std::str::from_utf8(&data).map_err(|_| "invalid-response")?;
             let display = viki_core::terminal_preview(text);
-            tokio::io::stdout()
+            let mut stdout = tokio::io::stdout();
+            stdout
                 .write_all(display.as_bytes())
                 .await
                 .map_err(|_| "preview-unavailable")?;
-            tokio::io::stdout()
+            stdout
                 .write_all(b"\n")
                 .await
                 .map_err(|_| "preview-unavailable")?;
+            stdout.flush().await.map_err(|_| "preview-unavailable")?;
         }
         Action::Doctor => unreachable!(),
     }
@@ -121,14 +103,10 @@ fn bus_error(error: zbus::Error) -> &'static str {
     if let zbus::Error::MethodError(name, _, _) = error {
         match name.as_str() {
             "io.github.peedy2495.Viki1.Error.Busy" => "busy",
-            "io.github.peedy2495.Viki1.Error.NotConfigured" => {
-                "not-configured: check provider configuration"
-            }
+            "io.github.peedy2495.Viki1.Error.NotConfigured" => "not-configured",
             "io.github.peedy2495.Viki1.Error.InvalidState" => "no-preview",
-            "io.github.peedy2495.Viki1.Error.NotAvailable" => {
-                "backend-unavailable: check vikictl doctor and notification/PipeWire utilities"
-            }
-            _ => "daemon-unavailable: start vikid or systemctl --user start viki",
+            "io.github.peedy2495.Viki1.Error.NotAvailable" => "backend-unavailable",
+            _ => "daemon-unavailable",
         }
     } else {
         "daemon-unavailable"
@@ -137,8 +115,9 @@ fn bus_error(error: zbus::Error) -> &'static str {
 
 #[tokio::main]
 async fn main() {
-    if let Err(code) = run(Options::parse()).await {
-        eprintln!("vikictl: {code}");
+    let locale = Locale::current();
+    if let Err(code) = run(Options::localized(locale), locale).await {
+        eprintln!("vikictl: {} [{code}]", locale.error(code));
         std::process::exit(1);
     }
 }

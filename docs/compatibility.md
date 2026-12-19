@@ -1,56 +1,58 @@
-# Kompatibilitätsmatrix
+# Compatibility matrix
 
-Stand: 0.0.1, 2026-12-19. Native CLI/Dienst und Demo-Ablauf sind implementiert
-und auf privatem D-Bus getestet. Automatische Desktop-Texteingabe fehlt; die
-folgenden Desktopzeilen bleiben deshalb geplant. Kein Mikrofon-/Live-API-Test.
+Initial baseline: 0.0.1, 2026-12-19. Native CLI/service and demo flow were tested
+on a private D-Bus. Automatic desktop insertion is absent, so desktop support
+below remains planned. No real microphone/live API test has been executed.
 
-Zulässige Status: **Implementiert und getestet**, **Implementiert, aber ungetestet**,
-**Experimentell**, **Geplant**, **Nicht unterstützt**.
+Statuses: **Implemented and tested**, **Implemented, untested**, **Experimental**,
+**Planned**, **Unsupported**.
 
 ## Linux
 
-| Umgebung | Sitzung | Status | Noch nachzuweisen |
+| Environment | Session | Status | Outstanding evidence |
 | --- | --- | --- | --- |
-| KDE Plasma 6 / KWin | Wayland | Geplant | Portale, Shortcuts, Fokusidentität, Unicode-Ausgabe |
-| GNOME / Mutter | Wayland | Geplant | Tatsächlich autorisierte Ausgabe-/Shortcut-Wege, Tray-Alternative |
-| Cinnamon | Wayland, sofern verfügbar | Geplant | Sitzung und Compositor-Fähigkeiten konkret prüfen |
-| Hyprland | Wayland | Geplant | Native Shortcuts, angebotene Protokolle, sichere Zielbindung |
-| Sway | Wayland | Geplant | Native Shortcuts, Layout-/Protokollverfügbarkeit |
-| COSMIC | Wayland | Geplant | Portale, Protokolle, Fokus-/Layoutinformationen |
-| Weston | Wayland | Geplant | Eingabemethoden, autorisierte Ausgabe und Hotkeys |
-| Weitere wlroots-Compositoren | Wayland | Geplant | Keine pauschale Gleichsetzung mit Sway/Hyprland |
-| X11-Sitzungen | X11 | Geplant | XTest, Hotkeys, Fokus, Unicode und XKB |
+| KDE Plasma 6 / KWin | Wayland | Planned | Portals, shortcuts, focus identity, Unicode output |
+| GNOME / Mutter | Wayland | Planned | Authorized output/shortcut paths, tray alternative |
+| Cinnamon | Wayland if available | Planned | Actual session/compositor capability probes |
+| Hyprland | Wayland | Planned | Native shortcuts, protocols, reliable target binding |
+| Sway | Wayland | Planned | Native shortcuts, layout/protocol availability |
+| COSMIC | Wayland | Planned | Portals, protocols, focus/layout information |
+| Weston | Wayland | Planned | Input methods, authorized output, hotkeys |
+| Other wlroots compositors | Wayland | Planned | Do not assume Sway/Hyprland equivalence |
+| X11 sessions | X11 | Planned | XTest, hotkeys, focus, Unicode and XKB |
 
-Keine Tabellenzeile bescheinigt ein vorhandenes Portal oder bestimmtes Protokoll.
-Fehlende Fokusidentität verhindert automatische Ausgabe. Die Zwischenablage
-bleibt ein explizit aktivierter Fallback; CLI-Steuerung ist verbindlich auch ohne Tray.
+No row establishes a portal/protocol's presence. Missing focus identity prevents
+automatic output. Clipboard is an explicit fallback only. CLI control remains
+mandatory without a tray.
 
 ## Android
 
-| Android | API-Level | Status | Noch nachzuweisen |
+| Android | API | Status | Outstanding evidence |
 | --- | --- | --- | --- |
-| 9 | 28 | Geplant | Mindestversion: IME, Keystore, Audio, Bibliothekskompatibilität |
-| 10 | 29 | Geplant | IME, Berechtigungen, Feldwechsel |
-| 11 | 30 | Geplant | IME, Berechtigungen, Feldwechsel |
-| 12 / 12L | 31 / 32 | Geplant | IME, Mikrofonanzeige, Tablet |
-| 13 | 33 | Geplant | IME und Berechtigungen |
-| 14 | 34 | Geplant | IME-Lebenszyklus und Audio |
-| 15 | 35 | Geplant | IME-Lebenszyklus und Audio |
-| 16 | 36 | Geplant | Stabile SDK-/Toolchain-Kombination erneut verifizieren |
-| Neuere stabile Releases | bei Phase 3 ermitteln | Geplant | Release- und API-Stand anhand offizieller Quellen prüfen |
-| 8.1 und älter | ≤27 | Nicht unterstützt | Unterhalb der angestrebten Mindestversion |
+| 9 | 28 | Planned | Minimum: IME, Keystore, audio and dependency compatibility |
+| 10 | 29 | Planned | IME, permissions and field switching |
+| 11 | 30 | Planned | IME, permissions and field switching |
+| 12 / 12L | 31 / 32 | Planned | IME, microphone indication and tablets |
+| 13 | 33 | Planned | IME and permissions |
+| 14 | 34 | Planned | IME lifecycle and audio |
+| 15 | 35 | Planned | IME lifecycle and audio |
+| 16 | 36 | Planned | Reverify stable SDK/toolchain combination |
+| Newer stable versions | determine in phase 3 | Planned | Official release/API verification |
+| 8.1 and earlier | ≤27 | Unsupported | Below the intended minimum |
 
-Die Liste ist eine Testplanung, keine Festlegung von compileSdk/targetSdk oder
-Behauptung, Android 16 sei die neueste stabile Version. Der Release-Stand wird
-beim tatsächlichen Android-Build geprüft. Passwortsicherheit, Offline-Eingabe und
-Kontextbindung sind auf jedem unterstützten API-Level separat abzunehmen.
+This is test planning, not compileSdk/targetSdk selection or a claim that Android
+16 is the latest stable version. Verify releases at the actual Android build.
+Test password protection, offline input and context binding on every supported API.
 
-## Linux-Grundfunktionen 0.0.1
+## Linux foundation evidence
 
-| Bereich | Status | Nachweis/Grenze |
+| Area | Status | Evidence/limit |
 | --- | --- | --- |
-| Rust-CLI, Dienst, Zustandswechsel, Demo-Vorschau | Implementiert und getestet | cargo test und isolierter D-Bus-Smoke-Test; kein Mikrofon |
-| Provider-Feld-Allowlist und Antwortnormalisierung | Implementiert und getestet | Offline-Unit-Tests; kein tatsächlicher HTTP-Upload |
-| PipeWire-Recorder, Desktopbenachrichtigung, Secret-Service-Abfrage | Implementiert, aber ungetestet | Reader-/WAV-Tests vorhanden; echter Desktop-/Mikrofonlauf offen |
-| Automatische Eingabe, Fokus-/Layoutadapter, Portalkürzel, Qt-GUI | Geplant | In 0.0.1 gesperrt/nicht enthalten |
-| DEB/RPM und Release-Dateien | Implementiert | GitHub Actions führt Build-, Installations- und Hashprüfungen aus |
+| Rust CLI/service, state changes, demo preview | Implemented and tested | cargo test and private D-Bus smoke; no microphone |
+| Provider field allowlist and response normalization | Implemented and tested | Offline unit tests; no actual HTTP upload |
+| PipeWire recorder, notifications, Secret Service lookup | Implemented, untested | Reader/WAV checks exist; actual desktop/microphone use remains open |
+| Automatic input, focus/layout adapters, portal shortcuts, Qt GUI | Planned | Disabled/not included in initial release |
+| DEB/RPM and release files | Implemented and tested | 0.0.1 CI installed packages on Ubuntu 24.04/Fedora 45 and verified checksums |
+
+Unreleased localization changes add English/German catalogs and CLI checks;
+those do not establish native Android or desktop-notification rendering support.

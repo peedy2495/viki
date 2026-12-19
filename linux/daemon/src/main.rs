@@ -1,29 +1,12 @@
-use clap::Parser;
+mod options;
+use options::Options;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 use tokio::{io::AsyncWriteExt, sync::Mutex};
 use tokio_util::sync::CancellationToken;
+use viki_core::i18n::Locale;
 use viki_core::{BUS, PATH, Result, audio, config::Provider, provider};
 use zbus::{object_server::SignalEmitter, zvariant::OwnedFd};
 use zeroize::Zeroizing;
-
-#[derive(Parser)]
-#[command(
-    version,
-    about = "VIKI Linux session service; preview-only development release"
-)]
-struct Options {
-    /// Synthetic audio and transcript; never opens a microphone or network.
-    #[arg(long)]
-    demo: bool,
-    /// Provider configuration without credentials; defaults to $XDG_CONFIG_HOME/viki/provider.json.
-    #[arg(long)]
-    provider: Option<std::path::PathBuf>,
-    /// Fixed provider language hint; otherwise automatic detection.
-    #[arg(long)]
-    language: Option<String>,
-    #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(u64).range(1..=600))]
-    max_seconds: u64,
-}
 
 struct State {
     phase: &'static str,
@@ -58,6 +41,7 @@ struct Engine {
     language: Option<String>,
     max_seconds: u64,
     connection: zbus::Connection,
+    locale: Locale,
 }
 
 impl Engine {
@@ -74,9 +58,9 @@ impl Engine {
             let actions: Vec<String> = Vec::new();
             let hints: HashMap<String, zbus::zvariant::OwnedValue> = HashMap::new();
             let body = if recording {
-                "Stoppen: vikictl stop · Abbrechen: vikictl cancel"
+                self.locale.text("notice.controls")
             } else {
-                "VIKI schreibt nicht automatisch in Eingabefelder."
+                self.locale.text("notice.no-injection")
             };
             proxy
                 .call(
@@ -143,9 +127,9 @@ impl Engine {
         drop(state);
         if notification != 0 {
             let summary = match phase {
-                "transcribing" => "VIKI: Transkription läuft",
-                "preview" => "VIKI: Vorschau bereit – vikictl preview",
-                _ => "VIKI: Auftrag beendet oder fehlgeschlagen",
+                "transcribing" => self.locale.text("notice.transcribing"),
+                "preview" => self.locale.text("notice.preview"),
+                _ => self.locale.text("notice.finished"),
             };
             let _ = self.notice(notification, summary, false).await;
         }
@@ -165,7 +149,8 @@ impl Engine {
             if !viki_core::doctor::executable("pw-record") {
                 return Err("audio-unavailable");
             }
-            self.notice(0, "VIKI: Aufnahme läuft", true).await?
+            self.notice(0, self.locale.text("notice.recording"), true)
+                .await?
         };
         state.cancel.cancel();
         let id = uuid::Uuid::new_v4().to_string();
@@ -336,7 +321,7 @@ impl Control {
         result.insert(
             "api-config".into(),
             if self.0.provider.is_some() {
-                "configured; credentials and live access not tested"
+                "diag.provider-configured"
             } else {
                 self.0.config_error
             }
@@ -345,9 +330,9 @@ impl Control {
         result.insert(
             "mode".into(),
             if self.0.demo {
-                "synthetic demo; no microphone/network"
+                "diag.demo"
             } else {
-                "manual preview; no text injection"
+                "diag.manual-preview"
             }
             .into(),
         );
@@ -362,7 +347,8 @@ impl Control {
 }
 
 async fn run() -> Result<()> {
-    let options = Options::parse();
+    let locale = Locale::current();
+    let options = Options::localized(locale);
     let path = options.provider.unwrap_or_else(|| {
         std::env::var_os("XDG_CONFIG_HOME")
             .map(std::path::PathBuf::from)
@@ -398,6 +384,7 @@ async fn run() -> Result<()> {
         language: options.language,
         max_seconds: options.max_seconds,
         connection: connection.clone(),
+        locale,
     };
     connection
         .object_server()

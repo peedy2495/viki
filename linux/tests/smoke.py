@@ -9,12 +9,13 @@ import time
 
 
 def run(binary_dir):
-    environment = {**os.environ, 'PATH': str(binary_dir) + os.pathsep + os.environ.get('PATH', '')}
+    environment = {**os.environ, 'PATH': str(binary_dir) + os.pathsep + os.environ.get('PATH', ''),
+                   'VIKI_UI_LANGUAGE': 'en', 'LC_ALL': 'C'}
     daemon = subprocess.Popen([str(binary_dir / 'vikid'), '--demo', '--max-seconds', '2'],
                               env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def cli(*args, success=True):
-        result = subprocess.run([str(binary_dir / 'vikictl'), *args], env=environment,
+    def cli(*args, success=True, language='en'):
+        result = subprocess.run([str(binary_dir / 'vikictl'), *args], env={**environment, 'VIKI_UI_LANGUAGE': language},
                                 capture_output=True, text=True, timeout=10)
         if success and result.returncode:
             raise AssertionError(f'CLI failed: {args}: {result.stderr}')
@@ -35,6 +36,17 @@ def run(binary_dir):
         readable, _, _ = select.select([daemon.stderr], [], [], 10)
         assert readable and daemon.stderr.readline() == b'vikid: ready\n', 'daemon did not become ready'
         wait_state('idle')
+        assert 'Aufruf:' in cli('--help', language='de').stdout
+        assert 'Aufnahme starten oder stoppen' in cli('toggle', '--help', language='de').stdout
+        assert 'Status: bereit' in cli('status', language='de').stdout
+        assert 'state: idle' in cli('status', language='fr-FR').stdout
+        assert 'Texteingabe: deaktiviert' in cli('doctor', language='de').stdout
+        assert 'ungelesene Vorschau' in cli('preview', language='de', success=False).stderr
+        assert 'Ungültige Argumente' in cli('--invalid-option', language='de', success=False).stderr
+        daemon_help = subprocess.run([str(binary_dir / 'vikid'), '--help'],
+                                     env={**environment, 'VIKI_UI_LANGUAGE': 'de'},
+                                     capture_output=True, text=True, timeout=10)
+        assert daemon_help.returncode == 0 and 'Aufnahmedauer' in daemon_help.stdout
         assert cli('preview', success=False).returncode != 0
         cli('start')
         wait_state('recording')
@@ -64,6 +76,7 @@ def run(binary_dir):
         assert 'synthetic demo; no microphone/network' in diagnostics
         assert 'Grüße' not in diagnostics
         assert 'text-input: disabled' in diagnostics
+        assert cli('preview', language='de').stdout == 'VIKI – synthetischer Test. Grüße 👋\n'
         cli('cancel')
         print('Native D-Bus smoke test passed (synthetic audio/provider, no microphone/API).')
     finally:

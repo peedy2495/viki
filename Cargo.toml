@@ -7,6 +7,7 @@ version = "0.0.1"
 edition = "2024"
 rust-version = "1.100"
 repository = "https://github.com/peedy2495/viki"
+license = "MIT"
 
 [workspace.dependencies]
 clap = { version = "4.5", features = ["derive"] }

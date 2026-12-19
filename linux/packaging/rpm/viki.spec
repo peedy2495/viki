@@ -2,7 +2,7 @@ Name: viki
 Version: %{viki_version}
 Release: 1
 Summary: Voice-Integrated Keyboard Input for Linux (development preview)
-License: LicenseRef-Not-Declared
+License: MIT
 URL: https://github.com/peedy2495/viki
 Requires: dbus, pipewire-utils, libsecret
 AutoReqProv: yes
@@ -12,7 +12,7 @@ AutoReqProv: yes
 %description
 Native session service and CLI with bounded PipeWire capture, configurable
 transcription and explicit terminal preview. Automatic text injection is
-disabled. No API credentials are included. Project license is not yet selected.
+disabled. No API credentials are included. Licensed under MIT.
 
 %prep
 
@@ -29,6 +29,7 @@ cp -a %{_sourcedir}/stage/. %{buildroot}/
 /usr/share/dbus-1/services/io.github.peedy2495.Viki1.service
 /usr/share/viki
 %doc /usr/share/doc/viki
+%license /usr/share/licenses/viki
 
 %changelog
 * Sat Dec 19 2026 VIKI contributors <noreply@github.com> - 0.0.1-1

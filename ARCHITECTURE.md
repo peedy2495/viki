@@ -1,141 +1,140 @@
-# VIKI – Architektur
+# VIKI architecture
 
-Status: Vertragsversion 1; Phase 2 mit Linux-Entwicklungsrelease 0.0.1 begonnen.
-Implementierungsumfang und offene Punkte: docs/releases/0.0.1.md.
-Die Anforderungen stehen in [description.md](description.md); spätere technische
-Entscheidungen dürfen die dortigen Datenschutzgrenzen nicht aufweichen.
+Status: contract version 1; phase 2 began with Linux development release 0.0.1.
+See [release scope](docs/releases/0.0.1.md) and [unreleased changes](CHANGELOG.md).
+The product requirements in [description.md](description.md), including privacy
+boundaries, take precedence over technical implementation choices.
 
-## Grenzen und Wiederverwendung
+## Boundaries and reuse
 
-VIKI ist ein Monorepository mit zwei eigenständigen nativen Anwendungen.
-Gemeinsam genutzt werden versionierte JSON-Daten, Spezifikationen, Testvektoren
-und die Bedienphilosophie. Ein gemeinsamer nativer Laufzeitkern oder eine
-Rust/Kotlin-FFI ist für die MVPs nicht erforderlich. Das reduziert insbesondere
-die Kopplung von Android-IME-Lebenszyklus und Linux-Sitzungsintegration.
+VIKI is a monorepository containing independent native Linux and Android apps.
+Share versioned JSON data, specifications, test vectors and interaction principles.
+The MVPs do not require a shared native runtime core or Rust/Kotlin FFI. This
+keeps the Android IME lifecycle independent of Linux session integration.
 
-| Bereich | Verantwortung |
+| Area | Responsibility |
 | --- | --- |
-| `linux/daemon` | Sitzungsdienst, Aufnahmezustand, Provider-Aufruf, Ausgabeabsicherung |
-| `linux/cli` | `vikictl`; alle zentralen Aktionen auch ohne Tray oder Hotkey |
-| `linux/gui` | Einstellungen, Vorschau, fokusneutrale Statusdarstellung |
-| `linux/backends` | Neun unabhängig auswählbare Backend-Verträge |
-| `linux/packaging`, `linux/tests` | Spätere Pakete und Integrationstests |
-| `android/app` | Einstellungen, Berechtigungsdialoge, Keystore und DataStore |
-| `android/keyboard` | InputMethodService, Eingabeverbindung, Rendering, Aufnahme |
-| `android/layouts`, `android/themes` | Plattformanbindung gemeinsamer Layoutdaten und Themes |
-| `android/tests` | Spätere Geräte- und IME-Tests |
-| `shared` | Datenverträge und synthetische, plattformneutrale Testdaten |
-| `assets` | Gemeinsames Branding und Icons, noch ohne Produktgrafiken |
-| `scripts`, `tests` | Ausführbare Prüfung der Phase-1-Verträge |
+| linux/daemon | Session service, capture state, provider requests and output safeguards |
+| linux/cli | vikictl; all central controls without tray or global hotkeys |
+| linux/gui | Future settings, preview and focus-neutral status UI |
+| linux/backends | Independent native system adapters and shared Rust support |
+| linux/packaging, linux/tests | Packages and native integration tests |
+| android/app | Settings, permissions, Keystore and DataStore |
+| android/keyboard | IME, input connection, rendering and capture |
+| android/layouts, android/themes | Platform integration of shared layouts and themes |
+| android/tests | Future device/IME tests |
+| shared | Platform-neutral schemas, catalogs, locale messages and synthetic vectors |
+| assets | Shared branding/icons; product graphics are not implemented yet |
+| scripts, tests | Development validation and acceptance checks |
 
-## Technologieentscheidungen
+## Technology choices
 
-- Linux: Rust für Dienst, CLI und Systemadapter. GUI als separater Qt-6/QML-Prozess;
-  keine GUI-Bibliothek im Dienst. Systemfarben, Skalierung und Portale werden
-  über die GUI-/Backend-Grenzen angebunden. Rust 1.100.0 und Cargo.lock sind für 0.0.1 festgeschrieben. Die Qt-GUI
-  ist noch nicht implementiert.
-- Android: Kotlin, `InputMethodService`/`InputConnection`, Compose ausschließlich
-  für Einstellungen; eigene latenzarme View für Tastaturinteraktion. API 28 ist
-  das angestrebte Minimum. Keystore-gestützte Schlüsselablage und DataStore für
-  nicht geheime Einstellungen. Kein Root oder Accessibility-Service als Grundlage.
-- Austauschdaten: UTF-8-JSON und JSON Schema Draft 2020-12; kein Laufzeit-Python.
-  Python ab 3.11 dient ausschließlich der Entwicklung und Vertragsprüfung.
-- Anbieter werden über native Adapter derselben Spezifikation angebunden.
-  Transportdetails und API-Modellnamen sind kein Bestandteil der Tastaturlogik.
+- Linux: Rust service, CLI and adapters. A separate Qt 6/QML GUI is planned;
+  the service has no GUI dependency. GUI/backend boundaries handle system colors,
+  scaling and portals. Rust 1.100.0 and Cargo.lock are pinned; Qt is not implemented.
+- Android: Kotlin, InputMethodService/InputConnection, Compose for settings only,
+  and a low-latency keyboard View. API 28 is the intended minimum. Keystore-backed
+  secrets and DataStore for non-secret settings; no root/Accessibility dependency.
+- Exchange data: UTF-8 JSON with Draft 2020-12 schemas. Python 3.11+ is development
+  tooling only, never an application runtime dependency.
+- Native provider adapters follow one specification. Transport details and model
+  names do not belong in keyboard logic.
+- English is the repository/source language. Localized messages live in shared
+  catalogs; Rust embeds them at build time. Android resource integration remains
+  planned. Locale selection never changes a transcript, layout or provider language.
 
-Die eingesetzte Build-Kombination aus SDK, Kotlin, Compose und Gradle wird vor
-Phase 3 gegen stabile offizielle Releases geprüft und mit API-28-Gerätetests
-abgenommen. Phase 1 behauptet keine verifizierte SDK-Kompatibilität. Quellen
-und Prüfgrenzen stehen in [docs/sources.md](docs/sources.md).
+Before phase 3, verify a stable SDK/Kotlin/Compose/Gradle combination using actual
+API-28 device tests. No Android SDK compatibility is yet established. See
+[verification limits](docs/sources.md).
 
-## Linux-Datenfluss und Prozessmodell
+## Linux flow and processes
 
-1. CLI/GUI/Hotkey löst einen semantischen Befehl aus.
-2. Der Dienst prüft Aufnahmeberechtigung, Konfiguration und Eingabekontext.
-3. Ein Aufnahmeauftrag bindet eine unverwechselbare Sitzung an den Zielkontext.
-4. Audio bleibt flüchtig. Erst nach bewusst gestarteter Aufnahme erhält der
-   konfigurierte Provider die ausdrücklich freigegebenen Daten.
-5. Das Ergebnis wird normalisiert, optional lokal ersetzt und zur Vorschau
-   angeboten. Optionale KI-Nachbearbeitung ist ein separater Opt-in-Schritt.
-6. Direkt vor der Ausgabe werden Kontextbindung und Ausgabefähigkeit erneut
-   geprüft. Keine simulierte Enter-Taste zum automatischen Absenden.
+1. A CLI/GUI/hotkey sends a semantic command.
+2. The service checks capture permission, configuration and input context.
+3. A recording creates a unique session bound to the target context.
+4. Audio stays transient; only explicitly permitted data from a deliberately
+   started recording may reach the selected provider.
+5. Normalize the response, optionally apply local replacements and offer preview.
+   Optional AI rewriting requires a separate opt-in.
+6. Recheck context binding and output capability immediately before insertion.
+   Never synthesize Enter to submit a message automatically.
 
-CLI und später die GUI kommunizieren ausschließlich im Benutzer-Sitzungsbus mit dem
-Dienst, nicht über einen offenen TCP-Port. Der Dienstname lautet
-`io.github.peedy2495.Viki1`, Objektpfad `/io/github/peedy2495/Viki1`, Schnittstelle
-`io.github.peedy2495.Viki1.Control`. Der Dienst läuft ohne Root und ohne globale
-Leserechte auf physische Eingabegeräte. Methodensignaturen und Lebenszyklen
-stehen in [docs/interfaces.md](docs/interfaces.md).
+This is the target architecture. The initial implementation has no reliable
+target/focus adapter and therefore permits no automatic insertion. Its manual
+preview is independent of foreign input fields.
 
-Backend-Auswahl erfolgt pro Fähigkeit, nicht anhand eines einzigen Desktop-Namens.
-Eine Umgebungsmeldung ist ein Hinweis; tatsächliche Probes einschließlich
-Berechtigungszustand sind entscheidend. Unicode-Unterstützung und geringste
-Berechtigungen bestimmen die Auswahl; bei unklarer Sicherheit gibt es keine
-automatische Ausgabe. Manuelle Auswahl respektiert dieselben Grenzen.
+CLI and future GUI use the user session bus, not an open TCP control port.
+Service: `io.github.peedy2495.Viki1`; path: `/io/github/peedy2495/Viki1`;
+interface: `io.github.peedy2495.Viki1.Control`. No root or blanket input-device
+read access. See [interface signatures](docs/interfaces.md).
 
-## Android-Datenfluss
+Select each backend by capabilities, not a single desktop name. Environment
+variables are hints; actual probes and permission state decide. Prefer reliable
+Unicode and minimal permissions. If safety cannot be established, do not insert
+automatically. Manual selection must honor the same boundaries.
 
-Manuelle Tastendrücke werden ausschließlich lokal über `InputConnection`
-verarbeitet. Netzwerkcode erhält weder umgebenden Text noch Zwischenablage oder
-manuelle Eingaben. Nur die Mikrofonaktion startet den Sprachpfad.
+## Android flow
 
-`onStartInput` erzeugt eine neue Kontextgeneration; `onFinishInput`, Wechsel von
-Feld/App, Verbindungsverlust und Passwortklassifikation invalidieren sie.
-Asynchrone Ergebnisse dürfen nur mit derselben noch aktiven Generation
-übernommen werden. Ein Wechsel weg und zurück legitimiert keinen alten Auftrag.
-Eine Vorschau hebt die erneute Prüfung direkt vor `commitText` nicht auf.
-Bei Passwortfeldern sind Aufnahme, Cloud, Vorschläge, Lernen, Logging und
-Speicherung gesperrt. Der normale Tastaturpfad funktioniert ohne Internet.
+Manual keys are processed locally through InputConnection. Network code receives
+no surrounding text, clipboard or ordinary keystrokes. Only the microphone
+control starts voice processing.
 
-## Sitzung und Nebenläufigkeit
+`onStartInput` creates a context generation; `onFinishInput`, field/app changes,
+connection loss and password classification invalidate it. An asynchronous
+result may be committed only to the same still-active generation. Switching
+away and back does not revive an old request. Preview does not waive the final
+check immediately before commitText. Password fields disable capture, cloud,
+suggestions, learning, logging and storage. Ordinary input works offline.
 
-Zustände: `idle`, `recording`, `transcribing`, `preview`, `committing`, `error`.
-Pro Plattforminstanz ist maximal eine Sprachsitzung aktiv. Jede Sitzung besitzt
-eine neue `sessionId`; jeder Provider-Aufruf eine neue `requestId`. Ein späterer lokaler
-`targetToken` bindet das Ziel und wird niemals an den Provider gesendet. In 0.0.1
-gibt es noch keine Fokus-/Zielerkennung und deshalb keinerlei automatische Ausgabe.
-Die manuelle Vorschau ist nicht an ein fremdes Eingabefeld gebunden.
+## Sessions and concurrency
 
-| Ereignis | Vorzustand | Folgezustand |
+Target states: `idle`, `recording`, `transcribing`, `preview`, `committing`, `error`.
+At most one voice session per platform instance. Each session has a new sessionId;
+each future provider request envelope has a requestId. A local targetToken will
+bind the target and must never reach the provider. The initial runtime uses
+session identity for its single request and has no automatic commit path.
+
+| Event | Before | After |
 | --- | --- | --- |
-| start | idle/error | recording, nach erfolgreicher Berechtigungsprüfung |
-| stop/Sprechpause/Zeitlimit | recording | transcribing, sofern Audio vorhanden |
-| Ergebnis | transcribing | preview oder committing gemäß Profil und Kontextprüfung |
-| bestätigen | preview | committing, nur mit gültigem Ziel |
-| Ausgabe erfolgreich | committing | idle |
-| cancel | recording/transcribing/preview | idle; Token invalidieren, Ressourcen freigeben |
-| Zielwechsel | recording/transcribing/preview | idle; Auftrag abbrechen, niemals umleiten |
-| Fehler | aktiver Zustand | error; Audio und Ausgabeabsicht verwerfen |
+| start | idle/error | recording, after permission checks |
+| stop/silence/limit | recording | transcribing if audio exists |
+| result | transcribing | preview or committing according to profile and context |
+| confirm | preview | committing, only with a valid target |
+| successful insertion | committing | idle |
+| cancel | recording/transcribing/preview | idle; invalidate tokens, release resources |
+| target change | recording/transcribing/preview | idle; cancel, never redirect output |
+| failure | active state | error; discard audio and output intent |
 
-`toggle` startet in idle/error und stoppt während recording. In transcribing,
-preview oder committing ist toggle ein `busy`-Fehler, kein zweiter Auftrag.
-Stop ohne Aufnahme und wiederholtes Cancel sind idempotent. Cancel während
-committing kann bereits ausgegebenen Text nicht zurücknehmen; die UI meldet
-`busy`, bis der atomare Ausgabeschritt beendet ist. Ein Abbruch invalidiert
-Tokens vor dem Beenden des Netzaufrufs; auch spät eintreffende Ergebnisse bleiben
-verworfen. Nach Absturz werden keine Audioaufnahmen oder Ausgabeaufträge fortgesetzt.
+Toggle starts in idle/error and stops in recording. It is busy in transcribing,
+preview or committing. Stop without recording and repeated Cancel are idempotent.
+Cancel cannot undo an already active atomic commit; report busy until it finishes.
+Invalidate tokens before stopping transport; discard late responses. Never resume
+audio/output intents after a crash. Current Start may discard an old unread preview.
 
-## Versionierung und Sicherheitsgrenzen
+## Versioning and security
 
-`schemaVersion: 1` ist verpflichtend; unbekannte Versionen und Felder werden
-abgewiesen. Schema-IDs unter `https://peedy2495.github.io/viki/schemas/v1/` sind
-logische Kennungen, keine veröffentlichten Download-Endpunkte. Validatoren lösen
-Referenzen ausschließlich lokal auf. Abwärtsinkompatible Änderungen erhalten
-eine neue Hauptversion und explizite Migration. Import erfolgt vollständig
-validiert und atomar; ein Fehler lässt bestehende Einstellungen unverändert.
+Require `schemaVersion: 1`; reject unknown fields/versions. IDs under
+`https://peedy2495.github.io/viki/schemas/v1/` are logical registry keys, not
+published downloads. Resolve references locally. Breaking changes need a new
+major version and explicit migration. Validate an entire settings import before
+an atomic replacement; failure leaves the existing configuration unchanged.
 
-Verträge und semantische Regeln stehen in [docs/data-formats.md](docs/data-formats.md),
-der Providervertrag in [shared/providers/SPEC.md](shared/providers/SPEC.md).
-Sicherheitsanforderungen und offene Nachweise stehen in
-[SECURITY.md](SECURITY.md) und [docs/test-strategy.md](docs/test-strategy.md).
+See [data rules](docs/data-formats.md), [provider contract](shared/providers/SPEC.md),
+[security](SECURITY.md) and [test strategy](docs/test-strategy.md).
 
-## Implementierungsstand 0.0.1
+## Current implementation
 
-Rust-Dienst, CLI, PipeWire-Audio, Secret-Service-Abfrage, Provideradapter und
-Statusbenachrichtigungen sind implementiert. Kein Settings-Import oder Profilrenderer.
-Vorschau ist in 0.0.1 ausschließlich explizit im Terminal verfügbar. D-Bus
-transportiert dafür einen privaten UNIX-Dateideskriptor, keinen Text im Body.
-Abruf verbraucht die Vorschau; ein neuer Start verwirft eine bestehende Vorschau.
-Ohne Abruf verfällt sie nach fünf Minuten. Automatische Ausgabe und die übrigen
-Backend-Verträge bleiben geplant; die oben beschriebene Zielbindung ist ihr
-verbindliches Abnahmekriterium, keine behauptete Fähigkeit dieses Releases.
+Rust service, CLI, PipeWire audio, Secret Service lookup, provider adapter and
+status notifications exist. Settings import, profile rendering and the Qt GUI
+do not. Preview is explicit terminal output through a private UNIX descriptor;
+D-Bus carries the descriptor, not transcript text in its message body.
+Reading consumes the preview; Start discards an existing preview, and unread
+previews expire after five minutes. Automatic output and other backend contracts
+remain planned; target binding above is an acceptance requirement, not a claimed
+capability of the initial release.
+
+CLI argument/help presentation lives in each binary's options module. Shared
+locale lookup has no Clap or GUI dependency. Native diagnostics retain English
+keys/codes; the CLI translates their display. Shared schemas/catalogs own data;
+packaging copies them and includes the MIT notice without maintaining parallel
+translation files. See [localization](docs/localization.md).

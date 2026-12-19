@@ -1,14 +1,14 @@
-# Lokale Zugangsdaten und Umgebungsdateien
+# Local credentials and environment files
 .env
 .env.*
 !.env.example
 !.env.*.example
 
-# Lokale Betriebssystemdateien
+# Local operating-system files
 .DS_Store
 Thumbs.db
 
-# Lokale Entwicklungsumgebungen und Build-Ergebnisse
+# Local development environments and build output
 .venv/
 __pycache__/
 *.py[cod]

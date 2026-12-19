@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "email",
-  "name": "E-Mail",
+  "name": "Email",
   "preview": true,
   "punctuation": "preserve",
   "appendSpace": false,

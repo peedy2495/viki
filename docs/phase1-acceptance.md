@@ -1,26 +1,25 @@
-# Phase-1-Abnahme
+# Phase 1 acceptance
 
-Datum: 2026-12-19. Geprüft unter Python 3.15.2 mit jsonschema 4.26.0 und
-referencing 0.37.0 in einer lokalen virtuellen Umgebung.
+Historical date: 2026-12-19. Checked using Python 3.15.2, jsonschema 4.26.0 and
+referencing 0.37.0 in a local virtual environment.
 
-| Prüfung | Ergebnis |
+| Check | Historical result |
 | --- | --- |
-| `python scripts/validate.py` | 8 Schemas, 28 Fälle: 16 gültige und 12 absichtlich ungültige Daten akzeptiert/abgewiesen wie erwartet |
-| `python -m unittest discover -s tests -v` | 11 Tests bestanden, einschließlich Vertragsprüfung mit blockiertem Netzwerk/DNS |
-| `python -m pip check` | Keine defekten Abhängigkeiten |
-| Lokale Markdown-Verweise | Alle Ziele vorhanden |
-| `git diff --cached --check` | Keine Whitespace-Fehler |
+| `python scripts/validate.py` | 8 schemas, 28 cases: 16 valid and 12 intentionally invalid documents classified as expected |
+| `python -m unittest discover -s tests -v` | 11 tests passed, including validation with sockets/DNS blocked |
+| `python -m pip check` | No broken dependencies |
+| Local Markdown links | All targets existed |
+| `git diff --cached --check` | No whitespace errors |
 
-Die Kommandos wurden mit `.venv/bin/python` ausgeführt. Die Testvektoren
-belegen Struktur-, Referenz-, Endpunkt- und Fehlerregeln der gemeinsamen Daten.
-Die Produktspezifikation `description.md` blieb unverändert.
+Commands used `.venv/bin/python`. Vectors established shared-data structure,
+reference, endpoint and error rules. `description.md` was unchanged at acceptance;
+its later English translation does not change those product requirements.
 
-Alle fünf Phase-1-Punkte sind über Monorepository, ARCHITECTURE.md,
-docs/interfaces.md, shared/schemas, shared/providers/SPEC.md und
-docs/test-strategy.md abgedeckt. Linux-/Android-Verzeichnisse sind vorbereitet;
-sie enthalten keine Anwendung, keinen produktiven Adapter und kein natives
-Buildsystem. Phase 2–5 bleiben offen.
+All five phase-1 goals were covered by the monorepository, ARCHITECTURE.md,
+docs/interfaces.md, shared/schemas, shared/providers/SPEC.md and
+docs/test-strategy.md. At that point Linux/Android directories contained no
+application, production adapter or native build system. Phases 2–5 were open.
 
-Nicht ausgeführt: Mikrofonzugriff, Desktop-/Geräteversuche, native Builds,
-API-Transkription oder kostenpflichtige Modellaufrufe für VIKI.
-Diese Nachweise gehören in die Folgephasen und sind nicht durch diese Abnahme ersetzt.
+Not executed at phase-1 acceptance: microphone access, desktop/device tests,
+native builds, API transcription or paid model calls for VIKI. Those checks
+belong to subsequent phases and are not established by this historical record.

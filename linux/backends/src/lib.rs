@@ -2,6 +2,7 @@
 pub mod audio;
 pub mod config;
 pub mod doctor;
+pub mod i18n;
 pub mod provider;
 
 pub const BUS: &str = "io.github.peedy2495.Viki1";

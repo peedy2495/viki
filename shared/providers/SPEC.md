@@ -1,119 +1,106 @@
 # TranscriptionProvider v1
 
-Status: spezifiziert; nativer Rust-Mock und OpenAI-kompatibler Datei-Adapter
-in 0.0.1 implementiert, ohne echten API-Aufruf getestet. Die
-JSON-Dateien in diesem Verzeichnis sind Konfigurationsbeispiele; `mock.json`
-ist der sichere Standard für synthetische Vertragsprüfungen.
+Status: specified; native Rust mock and OpenAI-compatible file adapters exist in
+0.0.1, with no live API call tested. JSON files are configuration examples;
+mock.json is the safe synthetic-test configuration.
 
-## Vertrag
+## Contract
 
-`capabilities()` liefert unterstützte MIME-Typen, Byte-Grenze, Sprachenparameter,
-Vokabularparameter und Authentifizierungsart ohne kostenpflichtigen API-Aufruf.
-Fähigkeiten sind pro Endpunkt **und Modell** zu deklarieren. Ein kompatibler
-HTTP-Pfad allein beweist weder Sprachen- noch Prompt-Unterstützung.
+capabilities() declares MIME types, byte limit, language/vocabulary parameters
+and auth mode without paid calls. Declare capabilities per endpoint and model:
+a compatible HTTP path does not prove language/prompt support.
 
-`transcribe(request, AudioBuffer, cancellation) -> Result<Transcript>`:
+transcribe(request, AudioBuffer, cancellation) -> Result<Transcript>:
 
-1. Request, Provider, Deadline und Audio-Metadaten gegen die lokalen Verträge
-   prüfen; reale Bufferlänge, MIME-Typ und Dauer dürfen Metadaten nicht widersprechen.
-2. Expliziten Benutzerstart und gültigen, nicht sensiblen Kontext durch den
-   Aufrufer prüfen lassen. Ohne Aufnahmefreigabe kein Mikrofon-/Netzzugriff.
-3. Optionales Geheimnis nur unmittelbar vor Transport aus geschütztem Speicher
-   als nicht serialisierbaren Handle beziehen. Ein fehlender Schlüssel ist
-   `authentication`, kein Anlass für einen externen Fallback.
-4. Nur die nachfolgende Feld-Allowlist senden; keine automatische Weitergabe
-   beliebiger Felder aus dem lokalen Request.
-5. Antwortgrößen begrenzen, UTF-8/JSON prüfen und normalisieren. Die lokale
-   requestId übernehmen, nie eine vom Anbieter gelieferten ID vertrauen.
-6. Cancellation und Kontextgeneration nach der Antwort erneut prüfen. Späte
-   Antworten verwerfen. Audio und Geheimnis-Handles anschließend freigeben.
+1. Validate request/provider/deadline/metadata. Actual buffer size, MIME and
+   duration must agree with metadata.
+2. The caller verifies explicit start and a valid non-sensitive input context.
+   No microphone/network access without recording authorization. Initial manual
+   preview has no automatic foreign-field output path.
+3. Obtain credentials just before transport from protected storage as a
+   non-serializable handle. Missing keys mean authentication failure, not fallback.
+4. Send only the allowlisted fields below; never serialize an entire local request.
+5. Bound response size, validate UTF-8/JSON and normalize. Attach the local
+   requestId; never trust a provider-supplied ID.
+6. Recheck cancellation/context generation afterward, discard late responses,
+   release audio and secret handles.
 
-`cancel(requestId)` ist idempotent. Es stoppt die lokale Verarbeitung und den
-Transport soweit möglich; es garantiert nicht, dass bereits übertragene Daten
-beim Anbieter gelöscht werden oder keine Kosten entstanden sind.
+cancel(requestId) is idempotent. Stop local processing/transport where possible;
+it cannot guarantee deletion of uploaded data or absence of charges.
 
-## OpenAI-kompatibler Datei-Transport
+## OpenAI-compatible file transport
 
-Ein konfigurierter vollständiger Endpunkt erhält ein `POST` mit multipart/form-data.
-`endpoint` ist die vollständige URL; es wird kein Pfad blind angehängt.
-Der HTTP-Client setzt die Multipart-Boundary. Transport ist TLS-geprüft und
-verfolgt keine Redirects. HTTP ist nur am expliziten Loopback-Endpunkt erlaubt.
-Das native TLS-/HTTP-Backend wird später über eine etablierte Bibliothek integriert.
+POST multipart/form-data to the configured complete URL; do not append paths
+blindly. The client supplies the boundary. Verify TLS, never follow redirects,
+and permit HTTP only on explicit loopback. Use established HTTP/TLS libraries;
+the current Rust adapter uses reqwest/rustls with automatic retries disabled.
 
-| Lokale Quelle | Transportfeld | Regel |
+| Local source | Transport field | Rule |
 | --- | --- | --- |
-| AudioBuffer | `file` | Neutraler Dateiname `recording.wav` o. ä.; keine Benutzerpfade |
-| Provider-Konfiguration | `model` | Konfigurierbarer Modellname, nicht global hardcodiert |
-| Request-Sprache | `language` oder `languages` | Bei null weglassen; Einzelwert bzw. JSON-Array mit einer Sprache gemäß Adapterfähigkeit |
-| Explizites Vokabular | `prompt` oder `keywords` | Nur konfigurierte Begriffe; Prompt als kommagetrennte Liste, Keywords als JSON-Array |
-| SecretStorage | `Authorization: Bearer …` | Nur bei auth=bearer, niemals in URL, Export oder Logs |
+| AudioBuffer | file | Neutral name such as recording.wav; no personal paths |
+| Provider config | model | Configurable model, not a global hardcoded choice |
+| Request language | language or languages | Omit for null; scalar or one-element JSON array according to capability |
+| Explicit vocabulary | prompt or keywords | Configured terms only; comma-separated prompt or JSON-array keywords |
+| SecretStorage | Authorization: Bearer … | auth=bearer only; never URL, export or logs |
 
-Bei einer festen Sprache oder nicht leerem Vokabular und `unsupported` muss der
-Adapter vor Übertragung `unsupported` liefern, statt Einstellungen zu ignorieren.
-Sprachabbildung (etwa `de-DE` auf einen unterstützten Sprachcode) ist explizit
-zu dokumentieren; unklare Abbildung ist ein Fehler. `languages` ist ein
-modellabhängiger Sprachenhinweis, keine Garantie der Ausgabesprache.
-Keine Übertragung von Zieltoken, Session-/Request-ID, Feldinhalt, App-Identität,
-Zwischenablage, anderen Einstellungen oder manuellen Tastatureingaben.
+A fixed language/nonempty vocabulary with unsupported capability must fail
+before upload rather than be ignored. Document language mapping, such as de-DE
+to a supported code; ambiguous mapping fails. Languages hints do not guarantee
+output language. Never send target tokens, session/request IDs, field content,
+app identity, clipboard, unrelated settings or manual keystrokes.
 
-Die OpenAI-Beispielkonfiguration basiert auf der am 2026-12-19 abgerufenen
-[Dateitranskriptions-Dokumentation](https://developers.openai.com/api/docs/guides/speech-to-text):
-`/v1/audio/transcriptions`, multipart, `file` und `model`; das dort beschriebene
-`gpt-transcribe` verwendet u. a. `languages`/`keywords`. Das Beispiel ist kein
-ausgeführter Kompatibilitätstest. Andere OpenAI-kompatible Server können
-`language`/`prompt` verwenden; deshalb sind diese Fähigkeiten getrennt konfiguriert.
-Das Beispiel limitiert Dateien konservativ auf 25.000.000 Bytes. Tatsächliche
-Providergrenzen werden vor einer Implementierung erneut geprüft.
+The OpenAI example follows [file-transcription documentation](https://developers.openai.com/api/docs/guides/speech-to-text)
+read on 2026-12-19: /v1/audio/transcriptions, multipart file/model; gpt-transcribe
+uses model-dependent languages/keywords. This is not a live compatibility test.
+Other compatible servers may use language/prompt, hence separate capability
+settings. The example uses a conservative 25,000,000-byte limit. Recheck actual
+provider limits before extending implementation.
 
-## Antwort und Normalisierung
+## Responses
 
-Erwartet wird ein JSON-Objekt mit `text` als String. Providerzusätze werden
-ignoriert und nie protokolliert oder als Befehle interpretiert. Ein fehlendes,
-falsch typisiertes oder über 100.000 Zeichen langes `text` ergibt
-`invalid-response`; die native Implementierung begrenzt zusätzlich die gesamte
-Antwort auf 1 MiB, bevor sie JSON parst. Leerer Text ist ein gültiges Ergebnis.
+Expect a JSON object with string text. Ignore provider extensions; do not log
+or execute them. Missing/non-string text or over 100,000 characters is
+invalid-response. Also cap the entire response at 1 MiB before parsing. Empty
+text is valid. Preserve Unicode, whitespace and newlines exactly.
 
-Bei eindeutigem Sprachsignal wird `detectedLanguage` gesetzt; bei fehlender,
-mehrdeutiger oder unbekannter Kennung bleibt es null. Text einschließlich
-Whitespace und Unicode bleibt unverändert. Providerantworten werden niemals
-ausgeführt; spätere Nachbearbeitung darf nur Text erzeugen und hat keinen
-Zugriff auf Shell, Tools oder Eingabeaktionen.
+A future normalized envelope sets detectedLanguage only for a clear, known
+signal; otherwise null. Provider responses are data. Future rewriting can only
+produce text, without shell/tool/input-action access. UI locale never translates
+transcript content or selects the transcription language.
 
-## Fehler, Zeitlimits und Wiederholungen
+## Errors, deadlines and retries
 
-| Situation | Code | retryable |
+| Condition | Code | retryable |
 | --- | --- | --- |
-| Lokaler Abbruch | cancelled | false |
-| Deadline erreicht | timeout | false |
-| HTTP 401/403 oder fehlendes Geheimnis | authentication | false |
+| Local cancellation | cancelled | false |
+| Deadline | timeout | false |
+| HTTP 401/403 or missing secret | authentication | false |
 | HTTP 429 | rate-limited | true |
-| Verbindungsfehler / HTTP 5xx | network | true |
-| Nicht unterstützte Fähigkeit | unsupported | false |
-| Leere/ungültige/zu große Audiodaten; HTTP 400/413/415/422 | invalid-audio | false |
-| Unzulässiger Redirect, sonstiger HTTP-Status oder fehlerhafte Antwort | invalid-response | false |
-| Mikrofon-/Systemfreigabe fehlt | permission-denied | false |
-| Zielgeneration nicht mehr aktiv | target-changed | false |
-| Nicht klassifizierbarer interner Fehler | internal | false |
+| Connection failure / HTTP 5xx | network | true |
+| Unsupported capability | unsupported | false |
+| Empty/invalid/oversize audio; HTTP 400/413/415/422 | invalid-audio | false |
+| Redirect, other status, malformed response | invalid-response | false |
+| Missing microphone/system permission | permission-denied | false |
+| Inactive target generation | target-changed | false |
+| Unclassified internal failure | internal | false |
 
-`retryable` bedeutet nur, dass die UI einen neuen bewussten Versuch anbieten
-kann. Es gibt keine automatischen Upload-Wiederholungen, da ein erfolgter
-Serveraufruf trotz Timeout/Verbindungsabbruch kostenpflichtig sein kann.
-Ein neuer Versuch bekommt eine neue requestId und muss erneut den Zielkontext
-prüfen. HTTP-Bodies, Header und Zugangsdaten sind keine Fehlermeldungen.
+Retryable only means the UI may offer a new deliberate attempt. Never retry
+uploads automatically: timeouts/connections can fail after a chargeable server
+request. A new attempt has a new requestId and rechecks context. Never use foreign
+HTTP bodies, headers or secrets as error messages. Codes remain stable English;
+translate their UI presentation using message catalogs.
 
-Deadline stammt aus `timeoutMs`; Aufnahmeende wird unabhängig davon über
-`maxDurationMs` begrenzt. Die Größenbegrenzung greift vor dem Upload. Die
-zukünftigen Clients müssen beide Limits auch bei langsamen Streams einhalten.
+Use timeoutMs as deadline, independent of recording maxDurationMs. Check size
+before upload and enforce limits for slow streams too.
 
-## Mock und Nachweis
+## Mock and evidence
 
-`mock://synthetic` ist eine interne Kennung ohne Netzwerk-/DNS-Auflösung und
-ohne Authentifizierung. Der Phase-1-Testkorpus liefert synthetische Request-,
-Ergebnis- und Fehlerobjekte unter `shared/testdata`; der Vertragsvalidator
-prüft diese ohne Netz. Der native Mock-Adapter und der isolierte D-Bus-Test nutzen diese synthetische
-Grenze bereits ohne Aufnahme oder Netz. HTTP-Upload-/Gerätetests sind noch offen.
+mock://synthetic is an internal no-network/DNS, no-auth identifier. Shared vectors
+contain synthetic request/result/error data; contract checks run offline. The
+native mock and private D-Bus tests exercise this boundary without a microphone
+or network. Actual HTTP upload and device tests remain open.
 
-Abnahme eines späteren Adapters erfordert Größen-/Deadlineprüfungen, Abbruch,
-Fehlernormalisierung, Header-Redaktion, Redirect-Verbot, Kontextwechsel und
-Bytegenauigkeit der Feld-Allowlist mit einem lokalen Fake-HTTP-Server. Echte
-Provideraufrufe und Kosten erfordern einen gesonderten ausdrücklichen Auftrag.
+Full adapter acceptance requires size/deadline enforcement, cancellation,
+normalization, header redaction, redirect rejection, context changes and exact
+field-allowlist checks using a local fake transport/server. Real provider calls
+and charges require separate explicit authorization.

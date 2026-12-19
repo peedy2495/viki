@@ -1,22 +1,24 @@
 # VIKI – Voice-Integrated Keyboard Input
 
-## Erweiterung der Projektarchitektur
+## Project architecture extension
 
-VIKI wird als plattformübergreifendes Open-Source-Projekt für
-Linux und Android entwickelt.
+VIKI is a cross-platform open-source project for Linux and Android.
 
-Projektname: VIKI
-Langname: Voice-Integrated Keyboard Input
-Leitsatz: Your voice is your keyboard.
+- Project name: VIKI
+- Full name: Voice-Integrated Keyboard Input
+- Tagline: Your voice is your keyboard.
 
-Beide Plattformen erhalten eine eigenständige native Anwendung
-mit einheitlicher Bedienphilosophie, gemeinsamen technischen
-Spezifikationen und konsistentem Erscheinungsbild.
+Each platform receives an independent native application with consistent
+interaction principles, shared technical specifications and a common visual identity.
+Repository content uses English; application interfaces are localized. UI language,
+keyboard layout and transcription language are independently configurable.
+The project is licensed under MIT; see [LICENSE](LICENSE).
 
-## 1. Projektstruktur
+## 1. Project structure
 
-Entwickle das Projekt als Monorepository.
+Develop the project as a monorepository.
 
+```text
 viki/
 ├── linux/
 │   ├── daemon/
@@ -36,6 +38,8 @@ viki/
 │   ├── schemas/
 │   ├── layouts/
 │   ├── vocabulary/
+│   ├── profiles/
+│   ├── locales/
 │   └── testdata/
 ├── assets/
 │   ├── branding/
@@ -47,24 +51,23 @@ viki/
 ├── ROADMAP.md
 ├── SECURITY.md
 ├── CHANGELOG.md
+├── LICENSE
 └── README.md
+```
 
-Gemeinsame Komponenten sollen sinnvoll wiederverwendet werden.
-Plattformspezifische Funktionen bleiben unabhängig implementiert.
+Reuse shared components where appropriate. Implement platform-specific behavior
+independently.
 
-## 2. Linux-Version
+## 2. Linux application
 
-### Zielsetzung
+### Goal
 
-Systemweite Spracheingabe unter Wayland mit automatischer
-Anpassung an die jeweilige Desktop-Umgebung.
+System-wide voice input on Wayland, automatically adapting to the desktop environment.
+Wayland is the primary target; X11 is an additional backend.
 
-Wayland ist die primäre Zielplattform.
-X11 wird als zusätzliches Backend unterstützt.
+### Desktop environments
 
-### Unterstützte Desktop-Umgebungen
-
-Berücksichtige insbesondere:
+Consider in particular:
 
 - KDE Plasma 6 / KWin
 - GNOME / Mutter
@@ -73,36 +76,32 @@ Berücksichtige insbesondere:
 - Sway
 - COSMIC
 - Weston
-- Weitere wlroots-basierte Compositoren
+- Other wlroots-based compositors
 
-Prüfe für jede Umgebung die tatsächlich verfügbaren
-Schnittstellen und dokumentiere deren Einschränkungen.
+Verify the actual interfaces available in each environment and document their limits.
 
-### Automatische Umgebungserkennung
+### Automatic environment detection
 
-Ermittle beim Programmstart unter anderem:
+At startup, determine at least:
 
 - XDG_SESSION_TYPE
 - XDG_CURRENT_DESKTOP
 - XDG_SESSION_DESKTOP
 - WAYLAND_DISPLAY
 - DISPLAY
-- Verfügbare D-Bus-Dienste
-- Verfügbare Desktop-Portale
-- Unterstützte Wayland-Protokolle
-- Verfügbarkeit von /dev/uinput
-- Verwendetes Tastaturlayout
-- Verfügbare Audio-Backends
+- Available D-Bus services
+- Available desktop portals
+- Supported Wayland protocols
+- Availability of /dev/uinput
+- Active keyboard layout
+- Available audio backends
 
-Die Auswahl der Backends soll anhand tatsächlich verfügbarer
-Funktionen erfolgen. Umgebungsvariablen dienen als zusätzliche
-Hinweise.
+Select backends by actual capabilities. Environment variables provide additional
+hints only. Manual backend selection must remain possible.
 
-Eine manuelle Backend-Auswahl muss möglich bleiben.
+### Modular backends
 
-### Modulare Backends
-
-Implementiere voneinander unabhängige Schnittstellen für:
+Provide independent interfaces for:
 
 - GlobalShortcutBackend
 - TextInputBackend
@@ -114,456 +113,389 @@ Implementiere voneinander unabhängige Schnittstellen für:
 - NotificationBackend
 - SecretStorageBackend
 
-### Globale Tastenkombinationen
+### Global shortcuts
 
-Prüfe und unterstütze abhängig von der Umgebung:
+Investigate and support, where the environment permits:
 
 - XDG Desktop Portal GlobalShortcuts
-- KDE-spezifische Schnittstellen
-- GNOME-kompatible Tastenkombinationen
-- Compositor-native Tastenkonfigurationen
-- Benutzerdefinierte Desktop-Shortcuts über vikictl
-- X11-kompatible Hotkeys
+- KDE-specific interfaces
+- GNOME-compatible shortcuts
+- Compositor-native key bindings
+- User-defined desktop shortcuts through vikictl
+- X11-compatible hotkeys
 
-Jede zentrale Funktion muss alternativ über die CLI
-aufrufbar sein.
+Every central function must also be callable from the CLI, including:
 
-Beispiele:
-
+```sh
 vikictl toggle
 vikictl start
 vikictl stop
 vikictl cancel
 vikictl preview
+```
 
-Dadurch kann VIKI auch bei eingeschränkter Unterstützung
-globaler Hotkeys über die jeweilige Desktop-Konfiguration
-gesteuert werden.
+This allows desktop-configured control when global hotkey support is limited.
 
-### Texteingabe
+### Text input
 
-Prüfe folgende Ausgabe-Backends:
+Investigate these output backends:
 
-- Native Wayland-Eingabemethoden
-- Autorisierte Desktop-Portal-Schnittstellen
+- Native Wayland input methods
+- Authorized desktop portal interfaces
 - Wayland Virtual Keyboard Protocol
 - dotool
 - Linux uinput
 - X11 XTest
 
-Verwende bevorzugt das Backend mit den geringsten erforderlichen
-Berechtigungen und der zuverlässigsten Unicode-Unterstützung.
+Prefer the backend requiring the fewest permissions with the most reliable
+Unicode support. Do not request blanket permission to read physical input devices.
+The clipboard is allowed only as an explicitly enabled fallback.
 
-Keine pauschale Berechtigung zum Lesen physischer Eingabegeräte.
+### Keyboard layouts
 
-Die Zwischenablage darf ausschließlich als explizit aktivierter
-Fallback verwendet werden.
+Detect the active system layout automatically where possible. Support in particular:
 
-### Tastaturlayout
-
-Erkenne das aktive Systemlayout möglichst automatisch.
-
-Unterstütze insbesondere:
-
-- XKB-Layouts
-- Layoutvarianten
-- Mehrere konfigurierte Tastaturlayouts
-- Dynamische Layoutwechsel
+- XKB layouts
+- Layout variants
+- Multiple configured layouts
+- Dynamic layout changes
 - AltGr
-- Dead Keys
-- Compose-Sequenzen
-- Unicode-Zeichen
+- Dead keys
+- Compose sequences
+- Unicode characters
 
-Vermeide fest codierte US-Tastaturbelegungen.
+Do not hardcode a US keyboard mapping. Unsupported characters require controlled
+error handling or preview.
 
-Bei nicht darstellbaren Zeichen muss eine kontrollierte
-Fehlerbehandlung oder Vorschau erfolgen.
+### Desktop integration
 
-### Desktop-Integration
+The interface should integrate naturally into each desktop. Account for:
 
-Die Oberfläche soll sich möglichst natürlich in die jeweilige
-Desktop-Umgebung integrieren.
-
-Berücksichtige:
-
-- Systemweite Hell-/Dunkel-Einstellungen
-- Systemfarben
-- Skalierung und HiDPI
-- Mehrere Monitore
-- Unterschiedliche Skalierungsfaktoren
-- Native Benachrichtigungen
+- System light/dark settings
+- System colors
+- Scaling and HiDPI
+- Multiple monitors
+- Different per-monitor scale factors
+- Native notifications
 - StatusNotifierItem
-- Desktop-Portale
-- Fokusneutrale Overlays
+- Desktop portals
+- Focus-neutral overlays
 
-Bei fehlender Tray-Unterstützung muss eine alternative
-Bedienmöglichkeit verfügbar sein.
+Provide alternative controls when tray support is unavailable.
 
-### Diagnose
+### Diagnostics
 
-Implementiere:
+Implement `vikictl doctor`. Its output should include, for example:
 
-vikictl doctor
-
-Die Ausgabe soll beispielsweise enthalten:
-
-- Betriebssystem
-- Desktop-Umgebung
+- Operating system
+- Desktop environment
 - Compositor
-- Sitzungstyp
-- Aktives Tastaturlayout
-- Gewähltes Eingabe-Backend
-- Gewähltes Shortcut-Backend
-- Gewähltes Audio-Backend
-- Mikrofonstatus
-- Portalverfügbarkeit
-- Fehlende Berechtigungen
-- API-Konfigurationsstatus
-- Konkrete Lösungsvorschläge
+- Session type
+- Active keyboard layout
+- Selected text-input backend
+- Selected shortcut backend
+- Selected audio backend
+- Microphone status
+- Portal availability
+- Missing permissions
+- API configuration status
+- Concrete recovery suggestions
 
-Niemals API-Schlüssel oder andere Zugangsdaten ausgeben.
+Never display API keys or other credentials.
 
-## 3. Android-Version
+## 3. Android application
 
-### Zielsetzung
+### Goal
 
-VIKI für Android ist eine vollständige alternative
-Bildschirmtastatur mit integrierter KI-Spracherkennung.
+VIKI for Android is a complete alternative on-screen keyboard with integrated
+AI speech recognition. It can be the primary keyboard or coexist with other
+installed keyboards. No root access is required. Ordinary input must not depend
+on an Accessibility Service.
 
-Sie soll sowohl als primäre Tastatur als auch neben bereits
-installierten Tastaturen verwendet werden können.
-
-Keine Root-Rechte erforderlich.
-Keine Accessibility-Service-Abhängigkeit für die normale Eingabe.
-
-### Technologie
+### Technology
 
 - Kotlin
 - Android InputMethodService
 - InputConnection
-- Jetpack Compose für die Einstellungsoberfläche
-- Für die Tastatur eine latenzarme native Zeichen- und
-  Interaktionsimplementierung
+- Jetpack Compose for settings
+- Low-latency native rendering and interaction for the keyboard
 - Android Keystore
 - Android DataStore
 
-Prüfe die aktuellen stabilen Android-SDK-Versionen und
-deren Kompatibilität.
+Check current stable Android SDK versions and their compatibility.
+Intended minimum: Android 9, API 28.
 
-Angestrebte Mindestversion: Android 9, API 28.
+### International layouts
 
-### Internationale Tastaturlayouts
+Implement a data-driven layout system. Do not hardcode keyboard mappings in
+program logic; define layouts using declarative JSON files.
 
-Implementiere ein datengetriebenes Layoutsystem.
+Initial layouts:
 
-Tastaturbelegungen dürfen nicht fest in den Programmcode
-einprogrammiert werden.
+- German – QWERTZ
+- Swiss German – QWERTZ
+- Austrian German – QWERTZ
+- US English – QWERTY
+- UK English – QWERTY
+- French – AZERTY
+- Swiss French
+- Spanish – QWERTY
+- Italian – QWERTY
+- Portuguese
+- Dutch
+- Polish
+- Turkish
 
-Layouts müssen über deklarative JSON-Dateien definierbar sein.
+Prepare the architecture for:
 
-Initial unterstützte Layouts:
+- Cyrillic layouts
+- Greek
+- Arabic
+- Hebrew
+- Right-to-left writing
+- Asian input methods with composition and candidate selection
 
-- Deutsch – QWERTZ
-- Deutsch Schweiz – QWERTZ
-- Deutsch Österreich – QWERTZ
-- Englisch USA – QWERTY
-- Englisch UK – QWERTY
-- Französisch – AZERTY
-- Französisch Schweiz
-- Spanisch – QWERTY
-- Italienisch – QWERTY
-- Portugiesisch
-- Niederländisch
-- Polnisch
-- Türkisch
+Keyboard layout, UI language and transcription language must be configured independently.
 
-Architektur für spätere Erweiterungen vorbereiten:
+### Keyboard features
 
-- Kyrillische Layouts
-- Griechisch
-- Arabisch
-- Hebräisch
-- Rechts-nach-links-Schreibrichtung
-- Asiatische Eingabemethoden mit Textkomposition und
-  Kandidatenauswahl
+- International letter mappings
+- Shift
+- Caps lock
+- Repeating backspace
+- Space
+- Enter and context-dependent action keys
+- Number row
+- Numeric keypad
+- Symbol layers
+- Emoji selection
+- Long-press alternatives
+- Umlauts and accents
+- Cursor control by swiping the spacebar
+- Text selection
+- Cut, copy and paste
+- Undo where supported
+- Haptic feedback
+- Optional key sound
+- Configurable key height
+- Configurable keyboard height
+- One-handed mode
+- Portrait and landscape
+- Tablet support
 
-Tastaturlayout, Sprache der Benutzeroberfläche und
-Transkriptionssprache müssen unabhängig voneinander
-konfigurierbar sein.
+Prepare later versions for:
 
-### Tastaturfunktionen
+- Local word suggestions
+- Local spelling correction
+- User dictionary
+- Multilingual prediction
+- Swipe typing
 
-- Internationale Buchstabenbelegung
-- Umschalttaste
-- Feststelltaste
-- Rücktaste mit Wiederholfunktion
-- Leertaste
-- Enter und kontextabhängige Aktionstasten
-- Zahlenreihe
-- Zahlenblock
-- Sonderzeichenebenen
-- Emoji-Auswahl
-- Langdruck für alternative Zeichen
-- Umlaute und Akzentzeichen
-- Cursorsteuerung durch Wischen über die Leertaste
-- Textauswahl
-- Ausschneiden, Kopieren und Einfügen
-- Rückgängig-Funktion, soweit unterstützt
-- Haptisches Feedback
-- Optionaler Tastenton
-- Konfigurierbare Tastenhöhe
-- Konfigurierbare Tastaturhöhe
-- Einhandmodus
-- Hoch- und Querformat
-- Tablet-Unterstützung
+### Layout switching
 
-Für spätere Versionen vorsehen:
+- Globe key to switch enabled layouts
+- Optional spacebar swipe
+- Long press for layout selection
+- Saved preferred layouts
+- Custom ordering
+- Switching to other installed Android keyboards
+- Returning to the previous input method
 
-- Lokale Wortvorschläge
-- Lokale Rechtschreibkorrektur
-- Benutzerwörterbuch
-- Mehrsprachige Wortvorhersage
-- Wischschreiben
+### Integrated voice input
 
-### Layoutwechsel
+The microphone key is a central keyboard control and must remain immediately
+accessible during ordinary typing.
 
-- Globus-Taste zum Wechsel zwischen aktivierten Layouts
-- Optionales Wischen über die Leertaste
-- Langdruck für die Layoutauswahl
-- Speicherbare bevorzugte Layouts
-- Benutzerdefinierte Reihenfolge
-- Wechsel zu anderen installierten Android-Tastaturen
-- Rückkehr zur vorherigen Eingabemethode
+Modes:
 
-### Integrierte Spracheingabe
+- Tap once to start/stop
+- Hold to dictate
+- Automatic stop after a configurable silence interval
+- Dictation-only mode with minimized keyboard
+- Optional preview
 
-Die Mikrofontaste ist zentraler Bestandteil der Tastatur.
+During capture, show:
 
-Sie muss auch bei normaler Texteingabe unmittelbar erreichbar sein.
+- A visible microphone indicator
+- Animated audio level
+- Recording time
+- Cancel control
+- Selected language
 
-Unterstützte Modi:
+After transcription, support:
 
-- Einmal tippen zum Starten und Stoppen
-- Gedrückt halten zum Diktieren
-- Automatische Beendigung nach konfigurierbarer Sprechpause
-- Reiner Diktiermodus mit minimierter Tastatur
-- Optionaler Vorschaumodus
+- Direct insertion through InputConnection.commitText()
+- Optional editable preview
+- Recording again
+- Accepting or discarding
+- Optional automatic trailing space
 
-Während der Aufnahme:
+Never automatically submit messages.
 
-- Sichtbare Mikrofonanzeige
-- Animierte Pegelanzeige
-- Aufnahmezeit
-- Abbrechen-Schaltfläche
-- Anzeige der ausgewählten Sprache
+### Context-aware keyboards
 
-Nach der Transkription:
+Use Android EditorInfo and InputType to adapt automatically to:
 
-- Direkte Eingabe über InputConnection.commitText()
-- Optional editierbare Vorschau
-- Erneute Aufnahme
-- Übernehmen oder Verwerfen
-- Optionales automatisches Leerzeichen
-
-Kein automatisches Absenden von Nachrichten.
-
-### Kontextabhängige Tastaturen
-
-Berücksichtige Android EditorInfo und InputType.
-
-Passe das Layout automatisch an:
-
-- Normale Textfelder
-- Mehrzeilige Textfelder
-- E-Mail-Adressen
+- Ordinary text fields
+- Multiline text
+- Email addresses
 - URLs
-- Telefonnummern
-- Numerische Eingaben
-- Dezimalzahlen
-- Suchfelder
-- Passwortfelder
+- Phone numbers
+- Numeric input
+- Decimal numbers
+- Search fields
+- Password fields
 
-In Passwortfeldern:
+In password fields:
 
-- Keine Spracheingabe
-- Keine Cloud-Verarbeitung
-- Keine Wortvorhersage
-- Keine Speicherung
-- Keine Protokollierung
-- Kein Lernen aus Eingaben
+- No voice input
+- No cloud processing
+- No prediction
+- No storage
+- No logging
+- No learning from input
 
-### Android-Datenschutz
+### Android privacy
 
-Normale Tastatureingaben werden ausschließlich lokal verarbeitet.
+Process ordinary typing locally only. Do not automatically transmit entered
+text, clipboard content, passwords or surrounding text to an external service.
+Only explicitly started voice recordings may be sent to the configured provider.
+Ordinary manual typing must remain fully usable without an internet connection.
 
-Es dürfen keine eingegebenen Texte, Zwischenablageinhalte,
-Passwörter oder umgebenden Textinhalte automatisch an einen
-externen Dienst übertragen werden.
+Protect API keys using Android Keystore-backed encryption. Do not embed shared
+API keys in the APK. Request microphone permission only when needed.
+If the field or active application changes during transcription, never insert
+the result into another field.
 
-Nur ausdrücklich gestartete Sprachaufnahmen dürfen an den
-konfigurierten Transkriptionsprovider übertragen werden.
+## 4. Shared functionality
 
-Die Tastatur muss ohne Internetverbindung uneingeschränkt für
-normale manuelle Texteingaben verwendbar bleiben.
-
-API-Schlüssel werden durch Android-Keystore-gestützte
-Verschlüsselung geschützt.
-
-Keine im APK integrierten gemeinsamen API-Schlüssel.
-
-Mikrofonberechtigungen ausschließlich bedarfsgerecht anfordern.
-
-Bei Wechsel des Eingabefeldes oder der aktiven Anwendung während
-einer Transkription darf das Ergebnis nicht in ein fremdes
-Eingabefeld geschrieben werden.
-
-## 4. Gemeinsame Funktionalität
-
-Beide Plattformen unterstützen:
+Both platforms support:
 
 - OpenAI Speech-to-Text
-- Konfigurierbare Transkriptionsprovider
-- Eigene API-Endpunkte
-- OpenAI-kompatible lokale Server
-- Automatische Spracherkennung
-- Fest vorgegebene Transkriptionssprache
-- Benutzerdefiniertes Fachvokabular
-- Textersetzungen
-- Optionale Textnachbearbeitung
-- Einstellbare Zeichensetzung
-- Konfigurierbare Aufnahmezeit
-- Vorschau vor der Texteingabe
-- Optionale Kostenübersicht
-- Lokale Nutzungsstatistik ohne Textinhalte
-- Export und Import von Einstellungen ohne Zugangsdaten
+- Configurable transcription providers
+- Custom API endpoints
+- OpenAI-compatible local servers
+- Automatic language detection
+- A fixed transcription language
+- Custom domain vocabulary
+- Text replacements
+- Optional text post-processing
+- Configurable punctuation
+- Configurable recording duration
+- Preview before insertion
+- Optional cost overview
+- Local usage statistics without text content
+- Settings export/import without credentials
 
-### Diktierprofile
+### Dictation profiles
 
-Implementiere eine gemeinsame Profilarchitektur.
-
-Vordefinierte Profile:
+Implement a shared profile architecture with these presets:
 
 - Standard
-- E-Mail
+- Email
 - Messenger
-- Programmierung
-- Technische Dokumentation
-- Unformatierter Text
-- Wörtliche Transkription
+- Programming
+- Technical documentation
+- Plain text
+- Verbatim transcription
 
-Optionale KI-Nachbearbeitung ist separat aktivierbar und darf
-keine automatische Ausführung diktierter Anweisungen ermöglichen.
+Optional AI post-processing is separately enabled and must never allow automatic
+execution of dictated instructions.
 
-## 5. Design und Branding
+## 5. Design and branding
 
-VIKI soll modern, minimalistisch und technisch hochwertig wirken.
+VIKI should feel modern, minimal and technically polished. Principles:
 
-Gestaltungsprinzipien:
+- Calm, clear interface
+- Clear typography
+- Rounded functional controls
+- Subtle animation
+- Good contrast
+- Accessible operation
+- Light and dark modes
+- System-dependent colors
+- Consistent visual identity
 
-- Ruhige, übersichtliche Oberfläche
-- Klare Typografie
-- Abgerundete, funktionale Bedienelemente
-- Dezente Animationen
-- Gute Kontraste
-- Barrierearme Bedienung
-- Heller und dunkler Modus
-- Systemabhängige Farbgebung
-- Einheitliche visuelle Identität
+Logo concept: combine the letter V, a sound wave and a stylized keyboard key.
 
-Logo-Idee:
+## 6. Development priorities
 
-Kombination aus dem Buchstaben V, einer Schallwelle
-und einer stilisierten Tastaturtaste.
+### Phase 1 – Foundations
 
-## 6. Entwicklungsprioritäten
+- Create the monorepository
+- Define architecture and interfaces
+- Develop shared data formats
+- Specify providers
+- Establish the test strategy
 
-Phase 1 – Grundlagen
+### Phase 2 – Linux MVP
 
-- Monorepository erstellen
-- Architektur und Schnittstellen definieren
-- Gemeinsame Datenformate entwickeln
-- Provider-Spezifikation erstellen
-- Teststrategie festlegen
+- Detect Wayland environments
+- Capture microphone audio
+- Transcribe through OpenAI
+- Provide safe virtual text input
+- Configurable hotkeys
+- CLI and background service
 
-Phase 2 – Linux MVP
+### Phase 3 – Android MVP
 
-- Wayland-Umgebungserkennung
-- Mikrofonaufnahme
-- OpenAI-Transkription
-- Sichere virtuelle Texteingabe
-- Konfigurierbare Hotkeys
-- CLI und Hintergrunddienst
+- Native Android keyboard
+- German QWERTZ layout
+- English QWERTY layout
+- Layout switching
+- Microphone capture
+- OpenAI transcription
+- Direct text insertion
+- Settings UI
 
-Phase 3 – Android MVP
+### Phase 4 – Expansion
 
-- Native Android-Tastatur
-- Deutsches QWERTZ-Layout
-- Englisches QWERTY-Layout
-- Layoutwechsel
-- Mikrofonaufnahme
-- OpenAI-Transkription
-- Direkte Texteingabe
-- Einstellungsoberfläche
-
-Phase 4 – Ausbau
-
-- Weitere internationale Layouts
-- Desktop-spezifische Linux-Backends
-- Wortvorschläge
-- Benutzerwörterbuch
-- Diktierprofile
+- More international layouts
+- Desktop-specific Linux backends
+- Word suggestions
+- User dictionary
+- Dictation profiles
 - Themes
-- Erweiterte Konfiguration
+- Extended configuration
 
-Phase 5 – Veröffentlichung
+### Phase 5 – Publication
 
-- Linux-Installationspakete
-- Android-APK
-- Reproduzierbare Builds
-- Automatisierte Tests
-- CI-Pipelines
-- Dokumentation
-- Versionsverwaltung
-- Signierte Releases
+- Linux installation packages
+- Android APK
+- Reproducible builds
+- Automated tests
+- CI pipelines
+- Documentation
+- Version management
+- Signed releases
 
-## 7. Qualitätsanforderungen
+Initial Linux packaging and CI have been explicitly brought forward into phase 2.
+The initial release version is 0.0.1. Release assets include DEB, RPM, a source
+archive and checksum files for every payload.
 
-Erstelle eine Kompatibilitätsmatrix für alle unterstützten
-Linux-Desktop-Umgebungen und Android-Versionen.
+## 7. Quality requirements
 
-Unterscheide klar zwischen:
+Create a compatibility matrix for all targeted Linux desktops and Android versions.
+Distinguish clearly between:
 
-- Implementiert und getestet
-- Implementiert, aber ungetestet
-- Experimentell
-- Geplant
-- Nicht unterstützt
+- Implemented and tested
+- Implemented, untested
+- Experimental
+- Planned
+- Unsupported
 
-Verwende für automatisierte Tests Mock-Provider und synthetische
-Testdaten.
+Automated tests use mock providers and synthetic data. Never make paid API calls
+without explicit authorization. Document platform limitations. Supply separate
+build, test and installation guides for each platform.
 
-Führe keine kostenpflichtigen API-Aufrufe ohne ausdrückliche
-Freigabe aus.
+## 8. Instructions for Codex
 
-Dokumentiere alle technischen Einschränkungen der jeweiligen
-Plattform.
+This extension is a binding part of the preceding VIKI specification and takes
+precedence where they overlap.
 
-Erstelle für jede Plattform eigenständige Build-, Test- und
-Installationsanleitungen.
+Begin with the shared foundation, then develop the Linux MVP under Wayland first.
+Prepare Android project structure and shared interfaces so subsequent extensions
+do not require fundamental architecture changes. Work independently toward a
+runnable development state, within the explicitly authorized phase and task scope.
 
-## 8. Arbeitsauftrag an Codex
-
-Diese Erweiterung ist verbindlicher Bestandteil der bisherigen
-VIKI-Projektspezifikation und hat bei Überschneidungen Vorrang.
-
-Beginne mit der gemeinsamen Projektgrundlage und entwickle
-anschließend zuerst das Linux-MVP unter Wayland.
-
-Bereite gleichzeitig die Android-Projektstruktur und gemeinsame
-Schnittstellen so vor, dass spätere Erweiterungen ohne
-grundlegende Architekturänderungen möglich sind.
-
-Arbeite selbstständig bis zu einem lauffähigen Entwicklungsstand.
-
-Dokumentiere den Fortschritt fortlaufend in ROADMAP.md und
-halte abgeschlossene Arbeitsschritte in CHANGELOG.md fest.
+Track progress continuously in ROADMAP.md and record completed work in CHANGELOG.md.

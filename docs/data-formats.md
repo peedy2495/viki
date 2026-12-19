@@ -1,97 +1,93 @@
-# Gemeinsame Datenformate v1
+# Shared data formats v1
 
-Alle JSON-Dateien verwenden UTF-8 und `schemaVersion: 1`. Unbekannte Felder,
-doppelte JSON-Schlüssel, nicht endliche Zahlen und unbekannte Hauptversionen
-sind Fehler. JSON-Schema-`default` wird nicht zum stillen Ergänzen von Werten
-verwendet. Erforderliche Einstellungen müssen explizit vorliegen.
+All JSON uses UTF-8 and `schemaVersion: 1`. Reject unknown fields, duplicate keys,
+non-finite numbers and unknown major versions. Schema defaults must not silently
+supply missing settings; required values are explicit.
 
-| Schema in `shared/schemas` | Zweck | Beispiel |
+| Schema in shared/schemas | Purpose | Example |
 | --- | --- | --- |
-| `settings` | Portabler Export ohne Geheimnisse | `shared/testdata/valid/settings.json` |
-| `provider` | Endpunkt, Modell und deklarierte Transportfähigkeiten | `shared/providers/*.json` |
-| `profile` | Vorschau, Zeichensetzung, optionale Nachbearbeitung, Ersetzungen | `shared/profiles/*.json` |
-| `vocabulary` | Freiwillig bereitgestelltes Fachvokabular | `shared/vocabulary/synthetic.json` |
-| `layout` | Deklarative Ebenen, Reihen, Tasten, Unicode und Aktionen | `shared/layouts/synthetic.json` |
-| `transcription-request` | Nur lokaler Auftragsumschlag, ohne Audiodaten | `shared/testdata/valid/request.json` |
-| `transcription-result` | Normalisiertes Ergebnis | `shared/testdata/valid/result.json` |
-| `provider-error` | Stabile Fehlercodes ohne fremde Meldungstexte | `shared/testdata/valid/error.json` |
+| settings | Portable settings without secrets | shared/testdata/valid/settings.json |
+| provider | Endpoint/model and declared transport capabilities | shared/providers/*.json |
+| profile | Preview, punctuation, opt-in processing and replacements | shared/profiles/*.json |
+| vocabulary | Voluntarily configured domain terms | shared/vocabulary/synthetic.json |
+| layout | Declarative layers, rows, keys, Unicode and actions | shared/layouts/synthetic.json |
+| transcription-request | Local request envelope without audio bytes | shared/testdata/valid/request.json |
+| transcription-result | Normalized transcript | shared/testdata/valid/result.json |
+| provider-error | Stable codes without foreign error text | shared/testdata/valid/error.json |
+| messages | Locale and flat application-message catalog | shared/locales/en.json, de.json |
 
-Schema-IDs sind lokale Registry-Schlüssel, keine Netzabhängigkeit. Draft 2020-12
-ist in [der offiziellen Spezifikation](https://json-schema.org/draft/2020-12)
-beschrieben. `scripts/validate.py` prüft Schemas, Formatangaben und die folgenden
-semantischen Regeln offline. Native Anwendungen müssen dieselben Regeln später
-gegen diese Testvektoren erfüllen; der Python-Validator ist kein Produktimporter.
+Schema IDs are local registry keys, not network dependencies. Draft 2020-12 is
+specified [here](https://json-schema.org/draft/2020-12). scripts/validate.py checks
+schemas, formats and semantic rules offline. Native implementations must follow
+the same vectors; the Python tool is not a production settings importer.
 
-## Einstellungen und IDs
+## Settings and identifiers
 
-IDs sind kleingeschriebene stabile Bezeichner. Provider-IDs müssen innerhalb
-eines Exports eindeutig sein. Der gewählte Provider muss darin vorhanden sein.
-Aktives Layout muss aktiviert sein; Layout-/Profil-/Vokabular-IDs müssen im
-installierten Katalog existieren. Der Entwicklungsvalidator nutzt die Kataloge
-unter `shared/`; Benutzerkataloge werden erst in späteren Phasen integriert.
+IDs are stable lowercase identifiers. Provider IDs must be unique within an
+export and the selected provider must exist. The active layout must be enabled;
+layout/profile/vocabulary IDs must exist in the installed catalog. Development
+validation uses shared/ catalogs; user catalog integration remains future work.
 
-`uiLocale`, Layout-`locale` und `transcription.language` sind unabhängig.
-Sprachkennungen verwenden einen bewusst eingeschränkten BCP-47-artigen Syntax-
-Teilbereich; die Syntaxprüfung behauptet keine vollständige Registry-Prüfung.
-`null` bedeutet automatische Transkriptionsspracherkennung. Der native Adapter
-prüft zusätzlich die tatsächlich unterstützten Sprachen des gewählten Modells.
+UI locale, layout locale and transcription language are independent. Language
+syntax is an intentionally restricted BCP-47-like subset, not a complete registry
+check. Null transcription language means automatic detection. Native adapters
+must also verify the languages actually supported by the selected model.
 
-`recording.maxDurationMs` begrenzt Aufnahmen, `silenceTimeoutMs: null` deaktiviert
-automatisches Stoppen bei Stille. Byte-/Dauergrenzen werden auch während der
-Aufnahme kontrolliert. Die Zwischenablage und lokale Statistik sind im Beispiel
-deaktiviert; Audio- und Transkriptspeicherung sind in v1 ausdrücklich verboten.
+recording.maxDurationMs limits capture; silenceTimeoutMs null disables silence
+stopping. Enforce time/byte limits during capture. Clipboard/statistics are off
+in the example. Audio/transcript history storage is forbidden in v1.
 
-Provider-Konfigurationen enthalten nur die Authentifizierungsart, keine Schlüssel
-oder Secret-Referenzen. Endpunkte enthalten weder Benutzerinfo, Query noch
-Fragment. HTTPS ist Pflicht; HTTP ist nur für `localhost` oder numerische
-Loopback-Adressen erlaubt. LAN-HTTP ist kein implizit erlaubter lokaler Server.
-Ein nativer Transport darf weder TLS-Prüfung abschalten noch Redirects verfolgen.
-Diese Regeln gelten auch für eingebettete Provider in Einstellungen.
+Provider data contains an auth mode, never keys/secret references. Endpoints
+must not contain userinfo, query or fragment. Require HTTPS; HTTP only on
+localhost or numeric loopback. LAN HTTP is not an implicit local-server exception.
+Native transport must not disable TLS checks or follow redirects. Apply these
+rules to embedded settings providers too.
 
-## Profile und Vokabular
+## Profiles and vocabulary
 
-Die sieben benannten Profile sind Datenvorlagen mit sicheren gemeinsamen
-Voreinstellungen: Vorschau an, Nachbearbeitung aus, Zeichensetzung unverändert,
-kein automatisches Leerzeichen. Unterschiedliche automatische Stiltransformationen
-werden damit noch nicht implementiert oder behauptet.
+Seven profile templates share safe defaults: preview on, post-processing off,
+punctuation preserved, no trailing space. They do not implement automatic style
+transformations yet. Base names are English; UI presentation uses profile.<id>
+message keys without changing stored IDs.
 
-`replacements` wird später als geordnete Liste wörtlicher, groß-/kleinschreibungs-
-sensitiver Ersetzungen ohne reguläre Ausdrücke oder Befehlsausführung angewandt.
-Jede Regel wird einmal von links nach rechts auf das Ergebnis der vorherigen
-angewandt; leere Suchbegriffe sind verboten. `verbatim` muss bei späterer
-Laufzeitintegration Ersetzungen und Nachbearbeitung überspringen.
-`punctuation: automatic/none` sind gewünschte, noch auszuhandelnde Fähigkeiten;
-ein Adapter darf sie nicht stillschweigend als unterstützt ausgeben.
+Future replacements are ordered, literal, case-sensitive, non-regex operations.
+Apply each rule once left-to-right to the previous rule's output. Empty search
+terms are forbidden. Verbatim must bypass replacements and rewriting at runtime.
+Automatic/none punctuation are requested capabilities to negotiate, not implied
+support. A backend must not silently ignore unsupported settings.
 
-Vokabular ist absichtlich vom Transkript getrennt und auf 500 Begriffe zu je
-200 Zeichen begrenzt. Es darf nach ausdrücklicher Konfiguration zusammen mit
-Audio übertragen werden; es wird nicht aus manuellen Eingaben abgeleitet.
+Vocabulary is separate from the transcript: up to 500 unique terms of at most
+200 characters each. Only explicitly configured terms may accompany audio;
+never derive them from manual typing.
 
 ## Layouts
 
-Ein Layout enthält benannte Ebenen mit Reihen und Tasten. Jede Taste definiert
-genau eines von `output`, `action` oder `targetLayer`; Unicode-Ausgabe ist von
-der Beschriftung unabhängig. `width` ist eine relative Breite. `alternatives`
-definiert Langdruckzeichen. Tasten-IDs sind pro Ebene eindeutig; Standardebene
-und Zielverweise müssen existieren. `direction` bereitet RTL vor; `inputMode`
-unterscheidet direkte Eingabe und spätere Textkomposition.
+Named layers contain rows of keys. Each key defines exactly one of output,
+action or targetLayer. Unicode output is independent of label; width is relative,
+alternatives are long-press characters. Key IDs are unique per layer. Default
+and referenced layers must exist. Direction prepares RTL; inputMode distinguishes
+direct input from future composition.
 
-`synthetic.json` ist ein winziges Vertrags-Testlayout, kein nutzbares deutsches
-oder englisches Tastaturlayout. Die 13 angeforderten internationalen Layouts
-bleiben den MVP-/Ausbauphasen vorbehalten. Android lädt später dieselbe Quelle
-über Build-Assets; es gibt keine manuell gepflegten Kopien in `android/layouts`.
+synthetic.json is a tiny contract-test layout, not a usable German/English keyboard.
+The 13 requested layouts remain for MVP/expansion phases. Android will build from
+the shared source, without manually maintained copies in android/layouts.
+Multilingual letters are layout data, not violations of repository language policy.
 
-## Laufzeitumschläge
+## Runtime envelopes
 
-Request enthält Audio-Metadaten, IDs, Sprache und freigegebenes Vokabular; das
-Audio selbst bleibt ein flüchtiger, separater Buffer. `userInitiated: true`
-bezeichnet die Anforderung einer expliziten Benutzeraktion, ersetzt jedoch
-keine echte Berechtigungs-/Kontextprüfung. `targetToken` und `sessionId` bleiben
-lokal. Nur die explizite Allowlist im Providervertrag darf das Gerät verlassen.
+Requests contain metadata, IDs, language and permitted vocabulary; audio is a
+separate transient buffer. userInitiated true records the explicit-action
+requirement but cannot replace real permission/context checks. TargetToken and
+sessionId remain local. Only the provider field allowlist may leave the device.
 
-Ergebnisse dürfen leeren Text enthalten (keine erkannte Sprache). Unicode,
-Zeilenumbrüche und Leerzeichen werden beim Normalisieren nicht verändert.
-`requestId` wird lokal ergänzt und mit dem laufenden Auftrag abgeglichen.
-Fehler tragen nur `code` und `retryable`; UI-Texte werden lokal daraus erzeugt.
-Die Vertragsdateien werden zur Entwicklung gelesen, zur Laufzeit aber weder
-Audio noch Umschläge als Verlauf gespeichert.
+Empty transcript text is valid. Normalization preserves Unicode, whitespace and
+newlines. Locally attach/check requestId against active work. Errors carry code
+and retryable only; user messages come from local catalogs. Development contract
+files are not runtime audio/request history.
+
+## Message catalogs
+
+messages.schema.json defines locale, version and a flat messages map. Require
+nonempty strings, identical keys and unique locale identifiers. English is the
+source/fallback. Translations, Unicode test vectors, vocabulary and key outputs
+are intentional non-English content. See [localization](localization.md).

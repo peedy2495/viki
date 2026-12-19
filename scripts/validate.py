@@ -131,11 +131,25 @@ class Contracts:
             if bool(errors) == case["valid"]:
                 raise ValueError(f"{path}: expected valid={case['valid']}; errors={errors}")
         all_data = {str(path.relative_to(self.root))
-                    for directory in ("providers", "profiles", "layouts", "vocabulary", "testdata")
+                    for directory in ("providers", "profiles", "layouts", "vocabulary", "locales", "testdata")
                     for path in (self.root / f"shared/{directory}").rglob("*.json")
                     if path.name != "manifest.json"}
         if all_data != seen:
             raise ValueError(f"fixture coverage mismatch: {all_data ^ seen}")
+        locales = []
+        for path in (self.root / "shared/locales").glob("*.json"):
+            locale = load_json(path)
+            if path.stem != locale["locale"]:
+                raise ValueError(f"locale filename mismatch: {path.name}")
+            locales.append(locale)
+        reference = load_json(self.root / "shared/locales/en.json")["messages"]
+        if len({locale["locale"] for locale in locales}) != len(locales):
+            raise ValueError("duplicate message locale")
+        for locale in locales:
+            if locale["messages"].keys() != reference.keys():
+                raise ValueError(f"message key mismatch: {locale['locale']}")
+            if any(not value.strip() for value in locale["messages"].values()):
+                raise ValueError(f"blank message: {locale['locale']}")
         return len(manifest)
 
 
