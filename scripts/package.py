@@ -10,12 +10,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def stage_payload(stage, binary_dir):
-    for binary in ('vikid', 'vikictl'):
+    for binary in ('vikid', 'vikictl', 'viki'):
         destination = stage / 'usr/bin' / binary
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(binary_dir / binary, destination)
         destination.chmod(0o755)
+    module = stage / 'usr/lib64/gtk-4.0/4.0.0/immodules/libim-viki.so'
+    module.parent.mkdir(parents=True)
+    shutil.copy2(binary_dir / module.name, module)
     for source, target in [
+        ('linux/gui/io.github.peedy2495.Viki.desktop', 'usr/share/applications/io.github.peedy2495.Viki.desktop'),
+        ('linux/gui/io.github.peedy2495.Viki.svg', 'usr/share/icons/hicolor/scalable/apps/io.github.peedy2495.Viki.svg'),
         ('linux/packaging/systemd/viki.service', 'usr/lib/systemd/user/viki.service'),
         ('linux/packaging/dbus/io.github.peedy2495.Viki1.service', 'usr/share/dbus-1/services/io.github.peedy2495.Viki1.service'),
         ('LICENSE', 'usr/share/licenses/viki/LICENSE'),
@@ -53,6 +58,7 @@ def build(output, binary_dir):
 
     deb_root = work / 'deb'
     shutil.copytree(stage, deb_root, symlinks=True)
+    (deb_root / 'usr/lib64').rename(deb_root / 'usr/lib/x86_64-linux-gnu')
     (deb_root / 'DEBIAN').mkdir()
     control = (ROOT / 'linux/packaging/debian/control.in').read_text().replace('@VERSION@', version)
     (deb_root / 'DEBIAN/control').write_text(control)

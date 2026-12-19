@@ -17,21 +17,21 @@ Acceptance: `scripts/validate.py`, `python -m unittest discover -s tests -v` and
 [docs/phase1-acceptance.md](docs/phase1-acceptance.md); scope and outstanding
 platform evidence are in [docs/test-strategy.md](docs/test-strategy.md).
 
-## Phase 2 – Linux MVP: in progress (0.0.1)
+## Phase 2 – Linux MVP: implemented in 0.0.2
 
-- [x] Pin Rust 1.100.0 and Cargo.lock for the native service, CLI and adapters.
-- [ ] Detect Wayland/desktop/portal/audio capabilities and select safe backends.
-- [x] Implement bounded transient PipeWire/WAV capture; real microphone tests remain open.
-- [x] Implement native mock and OpenAI-compatible adapters with offline field/response tests.
-- [ ] Complete HTTP transport tests and separately authorized live API tests.
-- [ ] Implement safe context-bound Unicode output without automatic submission.
-- [x] Implement `vikictl`, session service, state changes and `vikictl doctor`.
-- [x] Allow manually configured desktop shortcuts through the CLI.
-- [ ] Implement native portal shortcuts, layout/focus adapters and Qt GUI.
-- [x] Add GitHub Actions for DEB/RPM/source/checksum files and development release 0.0.1.
-- [x] Establish English repository content and shared English/German application localization.
-- [x] Adopt MIT licensing in source and package metadata.
-- [ ] Verify desktop compatibility and update the matrix with actual evidence.
+- [x] Pin Rust and Cargo.lock for the daemon, CLI and adapters.
+- [x] Probe desktop, portal, audio, Wayland and layout capabilities with conservative fallback.
+- [x] Bound transient PipeWire/WAV capture and implement configurable OpenAI-compatible transport.
+- [x] Test synthetic HTTP requests, response handling, allowlists and redirect rejection.
+- [x] Implement the session service, CLI and doctor, Qt controls and optional tray.
+- [x] Provide desktop-configured CLI shortcuts and optional portal bindings.
+- [x] Implement context-bound GTK 4 Unicode commits, focus invalidation and password rejection.
+- [x] Verify GTK 4 widgets under nested Weston and Xvfb. Document desktop limits.
+- [x] Package DEB/RPM, tracked sources, checksums, MIT license and localized application text.
+- [ ] Verify physical desktop sessions, microphone, portal grants, tray and separately authorized live API use.
+
+Direct input currently covers compatible GTK 4 editors. Additional desktop
+backends belong to phase 4. See [evidence](docs/compatibility.md).
 
 ## Phase 3 – Android MVP: not started
 

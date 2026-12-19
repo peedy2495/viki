@@ -1,7 +1,8 @@
 # VIKI architecture
 
-Status: contract version 1; phase 2 began with Linux development release 0.0.1.
-See [release scope](docs/releases/0.0.1.md) and [unreleased changes](CHANGELOG.md).
+Status: Linux MVP 0.0.2. See [release scope](docs/releases/0.0.2.md) and
+[changes](CHANGELOG.md).
+
 The product requirements in [description.md](description.md), including privacy
 boundaries, take precedence over technical implementation choices.
 
@@ -16,7 +17,8 @@ keeps the Android IME lifecycle independent of Linux session integration.
 | --- | --- |
 | linux/daemon | Session service, capture state, provider requests and output safeguards |
 | linux/cli | vikictl; all central controls without tray or global hotkeys |
-| linux/gui | Future settings, preview and focus-neutral status UI |
+| linux/gui | Qt controls, tray, portal shortcuts, preview and key setup |
+| linux/input | Optional C GTK 4 input context, focus lifetime and Unicode commit |
 | linux/backends | Independent native system adapters and shared Rust support |
 | linux/packaging, linux/tests | Packages and native integration tests |
 | android/app | Settings, permissions, Keystore and DataStore |
@@ -24,14 +26,14 @@ keeps the Android IME lifecycle independent of Linux session integration.
 | android/layouts, android/themes | Platform integration of shared layouts and themes |
 | android/tests | Future device/IME tests |
 | shared | Platform-neutral schemas, catalogs, locale messages and synthetic vectors |
-| assets | Shared branding/icons; product graphics are not implemented yet |
+| assets | Shared branding/icons; the Linux icon ships alongside the GUI |
 | scripts, tests | Development validation and acceptance checks |
 
 ## Technology choices
 
-- Linux: Rust service, CLI and adapters. A separate Qt 6/QML GUI is planned;
+- Linux: Rust service, CLI and adapters. A separate Qt 6 Widgets GUI uses C++17;
   the service has no GUI dependency. GUI/backend boundaries handle system colors,
-  scaling and portals. Rust 1.100.0 and Cargo.lock are pinned; Qt is not implemented.
+  scaling and portals. Rust 1.100.0 and Cargo.lock are pinned; the GTK module subclasses GtkIMContextSimple.
 - Android: Kotlin, InputMethodService/InputConnection, Compose for settings only,
   and a low-latency keyboard View. API 28 is the intended minimum. Keystore-backed
   secrets and DataStore for non-secret settings; no root/Accessibility dependency.
@@ -59,11 +61,13 @@ API-28 device tests. No Android SDK compatibility is yet established. See
 6. Recheck context binding and output capability immediately before insertion.
    Never synthesize Enter to submit a message automatically.
 
-This is the target architecture. The initial implementation has no reliable
-target/focus adapter and therefore permits no automatic insertion. Its manual
-preview is independent of foreign input fields.
+The direct GTK path is opt-in. An application started with GTK_IM_MODULE=viki
+registers a private socket on focus. Direct dictation checks this generation
+before capture, before transport and again before commit. Focus loss closes
+the socket and cancels pending work. Normal CLI and GUI recording is a separate
+manual preview path. Only explicit copy uses the clipboard.
 
-CLI and future GUI use the user session bus, not an open TCP control port.
+CLI and GUI use the user session bus, not an open TCP control port.
 Service: `io.github.peedy2495.Viki1`; path: `/io/github/peedy2495/Viki1`;
 interface: `io.github.peedy2495.Viki1.Control`. No root or blanket input-device
 read access. See [interface signatures](docs/interfaces.md).
@@ -90,9 +94,8 @@ suggestions, learning, logging and storage. Ordinary input works offline.
 
 Target states: `idle`, `recording`, `transcribing`, `preview`, `committing`, `error`.
 At most one voice session per platform instance. Each session has a new sessionId;
-each future provider request envelope has a requestId. A local targetToken will
-bind the target and must never reach the provider. The initial runtime uses
-session identity for its single request and has no automatic commit path.
+each future provider request envelope has a requestId. A private duplex socket identifies one focused input generation. Neither its
+identity nor the layout, application or field content reaches the provider.
 
 | Event | Before | After |
 | --- | --- | --- |
@@ -124,14 +127,12 @@ See [data rules](docs/data-formats.md), [provider contract](shared/providers/SPE
 
 ## Current implementation
 
-Rust service, CLI, PipeWire audio, Secret Service lookup, provider adapter and
-status notifications exist. Settings import, profile rendering and the Qt GUI
-do not. Preview is explicit terminal output through a private UNIX descriptor;
-D-Bus carries the descriptor, not transcript text in its message body.
-Reading consumes the preview; Start discards an existing preview, and unread
-previews expire after five minutes. Automatic output and other backend contracts
-remain planned; target binding above is an acceptance requirement, not a claimed
-capability of the initial release.
+The Rust service owns audio, provider transport, notifications and the
+single-use preview. The Qt window uses stable GetStatus responses and delegates
+commands to vikictl. Portal actions have a fixed allowlist. Settings import and
+profile rendering remain planned. See [wire protocol](docs/interfaces.md).
+Preview expires after five minutes. The GUI separately clears displayed text
+after five minutes, on close, or when another session begins.
 
 CLI argument/help presentation lives in each binary's options module. Shared
 locale lookup has no Clap or GUI dependency. Native diagnostics retain English

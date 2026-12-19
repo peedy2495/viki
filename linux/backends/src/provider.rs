@@ -291,4 +291,81 @@ mod tests {
             "cancelled"
         );
     }
+    #[tokio::test]
+    async fn local_transport_posts_only_allowed_fields_and_never_follows_redirects() {
+        use tokio::{
+            io::{AsyncReadExt, AsyncWriteExt},
+            net::TcpListener,
+        };
+        for status in [200, 307, 429] {
+            let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut p: Provider =
+                serde_json::from_str(include_str!("../../../shared/providers/local.example.json"))
+                    .unwrap();
+            p.endpoint = format!("http://{}/transcribe", socket.local_addr().unwrap());
+            p.timeout_ms = 2000;
+            let server = tokio::spawn(async move {
+                let (mut client, _) = socket.accept().await.unwrap();
+                let mut packet = vec![];
+                loop {
+                    let mut buf = [0; 4096];
+                    let n = client.read(&mut buf).await.unwrap();
+                    assert!(n > 0 && packet.len() < 100000);
+                    packet.extend_from_slice(&buf[..n]);
+                    let Some(end) = packet.windows(4).position(|w| w == b"\r\n\r\n") else {
+                        continue;
+                    };
+                    let header = std::str::from_utf8(&packet[..end]).unwrap().to_lowercase();
+                    let size: usize = header
+                        .lines()
+                        .find_map(|s| s.strip_prefix("content-length: "))
+                        .unwrap()
+                        .parse()
+                        .unwrap();
+                    if packet.len() >= end + 4 + size {
+                        break;
+                    }
+                }
+                let request = String::from_utf8_lossy(&packet);
+                assert!(request.starts_with("POST /transcribe HTTP/1.1"));
+                assert!(!request.to_lowercase().contains("authorization:"));
+                assert_eq!(
+                    request.matches("Content-Disposition: form-data;").count(),
+                    3
+                );
+                for name in ["model", "language", "file"] {
+                    assert!(request.contains(&format!("name=\"{name}\"")));
+                }
+                assert!(request.contains("RIFF"));
+                let body = r#"{"text":"synthetic"}"#;
+                let reply = format!(
+                    "HTTP/1.1 {status} Test\r\nLocation: /other\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                client.write_all(reply.as_bytes()).await.unwrap();
+                assert!(
+                    tokio::time::timeout(Duration::from_millis(100), socket.accept())
+                        .await
+                        .is_err()
+                );
+            });
+            let result = transcribe(
+                &p,
+                crate::audio::wav(&[0; 32]),
+                Some("de"),
+                &[],
+                &CancellationToken::new(),
+            )
+            .await;
+            tokio::time::timeout(Duration::from_secs(3), server)
+                .await
+                .unwrap()
+                .unwrap();
+            match status {
+                200 => assert_eq!(result.unwrap().as_str(), "synthetic"),
+                307 => assert_eq!(result.unwrap_err(), "invalid-response"),
+                _ => assert_eq!(result.unwrap_err(), "rate-limited"),
+            }
+        }
+    }
 }

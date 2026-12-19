@@ -13,7 +13,9 @@ The following primary sources were read on 2026-12-19:
   the planned API matrix. The supplied overview contained older status dates;
   no current highest stable SDK version was inferred from it.
 
-Linux portal/compositor capabilities and Android toolchain/latest stable SDK
-must be verified using official documentation and concrete probes/builds before
-the relevant MVP. Linux now pins Rust 1.100.0 and Cargo.lock; Qt integration is
-still planned. No new external facts are asserted by the language translation.
+Linux 0.0.2 builds with Qt 6 Widgets and GTK 4. The
+[GTK input context](https://docs.gtk.org/gtk4/class.IMContext.html) and
+[GlobalShortcuts interface](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
+inform these adapters. The test matrix distinguishes native widget tests,
+portal mocks and real desktop evidence. Verify Android SDK and toolchain
+versions separately before phase 3.

@@ -1,0 +1,6 @@
+<RCC><qresource prefix="/">
+ <file alias="en">../../shared/locales/en.json</file>
+ <file alias="de">../../shared/locales/de.json</file>
+ <file alias="icon.svg">io.github.peedy2495.Viki.svg</file>
+ <file alias="openai">../../shared/providers/openai.example.json</file>
+</qresource></RCC>

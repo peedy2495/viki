@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VIKI
+Exec=viki
+Icon=io.github.peedy2495.Viki
+Categories=Utility;Accessibility;
+Terminal=false
+StartupNotify=true

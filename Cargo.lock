@@ -1478,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "viki-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "reqwest",
  "serde",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "vikictl"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "clap",
  "tokio",
@@ -1502,7 +1502,7 @@ dependencies = [
 
 [[package]]
 name = "vikid"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "clap",
  "tokio",

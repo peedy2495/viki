@@ -25,7 +25,10 @@ response normalization and redacted errors. Private D-Bus smoke tests cover
 service/CLI flow, English/German help/status/errors, unsupported-locale fallback
 and unchanged synthetic transcripts. They never open a real microphone/provider.
 License/packaging checks require MIT notices and catalogs in package staging.
-No test here proves live API compatibility or safe automatic desktop insertion.
+Loopback tests cover the multipart wire format and redirect handling. A mock
+portal checks session activation, including rejection of stale signals. GTK
+integration tests use real text widgets inside Xvfb and nested Weston with
+synthetic transcripts. See [compatibility](compatibility.md) for limits.
 
 ## Subsequent test layers
 

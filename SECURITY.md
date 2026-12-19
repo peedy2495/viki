@@ -1,10 +1,13 @@
 # Security and privacy
 
-VIKI 0.0.1 is a Linux development preview. Native voice processing and packaging
-have started; automatic text injection and Android are not implemented. Device
-and live API evidence is still missing. `vikictl preview` displays content only
-on an explicit call; terminal scrollback and user redirection are outside the
-transient service's control. Unread previews expire after five minutes.
+VIKI 0.0.2 provides opt-in GTK 4 direct dictation and an independent manual
+preview. Direct mode trusts the local user session, the selected editor and its
+input context. An untrusted same-user process with session bus access is outside
+this boundary. No automatic output is available without a registered peer.
+A GTK commit receipt confirms dispatch, not acceptance by the application.
+Manual preview does not inspect unrelated applications. Terminal scrollback,
+copied text, clipboard managers and target documents may retain content.
+Unread previews expire after five minutes.
 
 ## Mandatory boundaries
 
@@ -34,9 +37,9 @@ transient service's control. Unread previews expire after five minutes.
 | Threat | Boundary | Evidence |
 | --- | --- | --- |
 | Keys in export/log | Protected storage, strict fields, local error codes | Export negative vectors exist; full native log checks remain open |
-| Output to another field | Session/target generation, pre-commit validation, cancellation | Contract exists; race/device tests remain open |
+| Output to another field | Session/target generation, pre-commit validation, cancellation | GTK focus-loss, away/back and hidden-field tests; wider device checks open |
 | Silent manual-input upload | Separate offline/voice paths, transport allowlist | Contract exists; network instrumentation remains open |
-| Uncontrolled cost | Explicit start, no automatic retry, limits | Contract exists; full transport tests remain open |
+| Uncontrolled cost | Explicit start, no automatic retry, limits | Loopback HTTP allowlist and redirect tests; live provider checks open |
 | Unauthorized input | Capability probes, minimal rights, no blind fallback | Contract exists; desktop tests remain open |
 | Malformed imported data | Strict schemas, reference checks, atomic import | Schemas/tooling exist; native import remains open |
 

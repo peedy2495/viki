@@ -1,5 +1,5 @@
 [Unit]
-Description=VIKI voice input session service (preview-only)
+Description=VIKI voice input session service (Linux MVP)
 Documentation=https://github.com/peedy2495/viki
 
 [Service]

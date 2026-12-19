@@ -1,19 +1,19 @@
 # VIKI for Linux
 
-Initial phase-2 development preview: native Rust session service/CLI, diagnostics,
-PipeWire capture, configurable transcription and explicit terminal preview.
-Automatic text insertion and the complete Linux MVP remain open. See
-[released 0.0.1](../docs/releases/0.0.1.md) and [unreleased changes](../CHANGELOG.md).
-The project is [MIT licensed](../LICENSE).
+The [0.0.2 Linux MVP](../docs/releases/0.0.2.md) includes Qt 6 desktop controls,
+a Rust service and CLI, and opt-in GTK 4 text input. See the [MIT license](../LICENSE).
 
 ## Build
 
 Use Rust 1.100.0 from rust-toolchain.toml, a C compiler and linker. Cargo.lock
 pins Rust dependencies. Python is needed for development tests and packaging,
-not application use. Ensure Cargo is on PATH after installing Rust.
+not application use. Add Cargo to PATH. For desktop builds install a C/C++17
+toolchain, make, pkg-config, Qt 6 development tools (qmake6) and GTK 4 headers.
+Ubuntu packages include build-essential, qt6-base-dev and libgtk-4-dev.
 
 ```sh
 cargo build --workspace --release --locked
+sh scripts/build-desktop.sh
 ./target/release/vikid --version
 ./target/release/vikictl --version
 ```
@@ -30,9 +30,9 @@ VIKI. No VIKI process starts during installation.
 
 ```sh
 # Ubuntu/Debian with compatible glibc
-sudo apt install ./viki_0.0.1_amd64.deb
+sudo apt install ./viki_0.0.2_amd64.deb
 # Fedora
-sudo dnf install ./viki-0.0.1-1.x86_64.rpm
+sudo dnf install ./viki-0.0.2-1.x86_64.rpm
 ```
 
 Package dependencies supply PipeWire/Secret Service tools. Real capture also
@@ -40,10 +40,24 @@ requires the user session bus, running PipeWire and desktop notifications. Statu
 notifications contain no transcript or key; recording fails if the notification
 service is unreachable.
 
-Current package builds include the MIT notice at
-/usr/share/licenses/viki/LICENSE and /usr/share/doc/viki/copyright, complete
-linked documentation and the shared message catalogs. The original 0.0.1 release
-files are not replaced by unreleased language/licensing changes.
+### Upgrade and use
+
+Finish any active recording. After an upgrade restart the service and reopen the
+GUI and editors. The provider file and existing keyring entry remain in place.
+
+```sh
+systemctl --user daemon-reload
+systemctl --user restart viki.service
+viki
+```
+
+Open VIKI from the application menu or terminal. Record, stop and choose **Show
+preview**. Copy is manual. Closing the window clears the view, as does a
+five-minute timer. Clipboard history and terminal scrollback are outside VIKI's
+control. Where a tray is available, closing hides the window. Quit from the tray.
+On a fresh system, Settings can store an OpenAI key and create a missing default
+configuration. Restart the user service afterwards. Custom providers use the
+configuration below. No automatic microphone or transcription test is run.
 
 ## Safe demo
 
@@ -71,7 +85,7 @@ Preview consumes the service copy; unread content expires after five minutes.
 
 ## UI language
 
-Current main uses shared English/German catalogs for CLI help, status, guidance,
+VIKI uses shared English/German catalogs for CLI help, status, guidance,
 errors and notifications. English is always the fallback for unsupported system
 languages or missing translations. Regional German variants use the German base
 catalog. Select the first nonempty VIKI_UI_LANGUAGE, LC_ALL, LC_MESSAGES or LANG;
@@ -128,16 +142,43 @@ Start records, Stop ends capture and transcribes, Cancel discards active work.
 Toggle starts from idle/error and stops recording; it is busy in transcribing/
 preview. Start may replace an unused preview. No automatic upload retries.
 
-Manually bind vikictl toggle/cancel in desktop settings. VIKI does not read
-physical input devices. Monitor status and desktop notifications; the default
-limit is 60 seconds, configurable through `vikid --max-seconds 1..600`.
-Do Not Disturb may hide notifications, so monitor recording status deliberately.
+### Desktop shortcuts
 
-There is no reliable target/focus adapter and therefore no virtual insertion,
-automatic submission or automatic clipboard fallback. Explicit preview prints
-to the calling terminal; scrollback/redirection can retain that content. Escape
-terminal controls while preserving Unicode and ordinary newlines. Qt GUI,
-layout watching and portal shortcuts remain phase-2 work.
+Choose **Settings → Configure global shortcuts** in VIKI. The desktop controls
+permissions and conflicts. Keep the GUI running. Enable reconnect on launch if
+desired. If the desktop does not offer a picker, use custom commands in desktop
+settings. These work without the GUI. Suggested bindings:
+
+| Command | Example | Action |
+| --- | --- | --- |
+| `vikictl toggle` | Super+Alt+V | Record for manual preview, then stop |
+| `vikictl dictate` | Super+Alt+D | Start direct GTK input, then stop |
+| `vikictl cancel` | Super+Alt+X | Discard current work |
+
+### Direct GTK 4 input
+
+Use a fresh editor process with the module explicitly selected. For example,
+on GNOME with a native installation of Text Editor:
+
+```sh
+GTK_IM_MODULE=viki gnome-text-editor --standalone
+```
+
+Focus a normal text field, press the dictate shortcut, speak and press it again.
+Keep focus in the same field until insertion. Running the command from another
+focused terminal changes the target. Stop also works with `vikictl stop`.
+Default maximum duration is 60 seconds. Monitor recording notifications even
+when Do Not Disturb might suppress them. Audio can incur provider charges.
+
+Use the module per application. It inherits GTK simple input and Compose handling
+and replaces the normal IM for that process. Avoid global overrides, especially
+when using IBus or Fcitx. Non-GTK apps, sandboxed editors lacking this module,
+custom widgets and sensitive fields cannot receive direct commits. The module
+checks GtkText and GtkTextView, emits one Unicode commit and never synthesizes
+keys or submits. Widgets may apply their own length limits or reject input.
+Never retry an uncertain commit without checking the original field. Control
+characters and line breaks divert to explicit preview while focus remains.
+Preview mode is independent of the target and never types into a foreign field.
 
 ## Tests
 
@@ -149,6 +190,16 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --locked
 dbus-run-session -- python3 linux/tests/smoke.py --bin-dir target/debug
+```
+
+After installing the matching package in a disposable Ubuntu session with
+xvfb, xauth and weston, also run:
+
+```sh
+dbus-run-session -- build/portal-test
+QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
+dbus-run-session -- sh linux/tests/input.sh build/input-test
+dbus-run-session -- xvfb-run -a sh linux/tests/wayland.sh build/input-test
 ```
 
 Private D-Bus tests use demo audio/responses only. They verify English/German CLI

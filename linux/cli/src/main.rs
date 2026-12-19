@@ -37,15 +37,24 @@ async fn run(options: Options, locale: Locale) -> Result<(), &'static str> {
         .await
         .map_err(|_| "daemon-unavailable")?;
     match options.command {
-        Action::Start | Action::Toggle => {
-            let method = if matches!(options.command, Action::Start) {
+        Action::Start | Action::Toggle | Action::Dictate => {
+            let method = if matches!(options.command, Action::Dictate) {
+                "Dictate"
+            } else if matches!(options.command, Action::Start) {
                 "Start"
             } else {
                 "Toggle"
             };
             let id: String = proxy.call(method, &()).await.map_err(bus_error)?;
             println!("{}: {id}", locale.text("cli.session"));
-            eprintln!("{}", locale.text("cli.controls"));
+            eprintln!(
+                "{}",
+                locale.text(if method == "Dictate" {
+                    "cli.direct"
+                } else {
+                    "cli.controls"
+                })
+            );
         }
         Action::Stop | Action::Cancel => {
             let method = if matches!(options.command, Action::Stop) {
@@ -102,6 +111,7 @@ async fn run(options: Options, locale: Locale) -> Result<(), &'static str> {
 fn bus_error(error: zbus::Error) -> &'static str {
     if let zbus::Error::MethodError(name, _, _) = error {
         match name.as_str() {
+            "io.github.peedy2495.Viki1.Error.TargetChanged" => "no-target",
             "io.github.peedy2495.Viki1.Error.Busy" => "busy",
             "io.github.peedy2495.Viki1.Error.NotConfigured" => "not-configured",
             "io.github.peedy2495.Viki1.Error.InvalidState" => "no-preview",

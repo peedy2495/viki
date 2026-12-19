@@ -1,4 +1,4 @@
-//! Native Linux adapters. No automatic text injection is enabled in 0.0.1.
+//! Native Linux adapters for capture, transcription and desktop integration.
 pub mod audio;
 pub mod config;
 pub mod doctor;

@@ -1,6 +1,8 @@
 mod options;
+mod target;
 use options::Options;
 use std::{collections::HashMap, sync::Arc, time::Duration};
+use target::Target;
 use tokio::{io::AsyncWriteExt, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 use viki_core::i18n::Locale;
@@ -35,6 +37,7 @@ impl Default for State {
 #[derive(Clone)]
 struct Engine {
     state: Arc<Mutex<State>>,
+    target: Arc<Mutex<Option<Target>>>,
     provider: Option<Provider>,
     config_error: &'static str,
     demo: bool,
@@ -137,11 +140,27 @@ impl Engine {
         true
     }
 
-    async fn start(&self) -> Result<String> {
+    async fn start(&self, direct: bool) -> Result<String> {
         let mut state = self.state.lock().await;
         if !["idle", "error", "preview"].contains(&state.phase) {
             return Err("busy");
         }
+        let current = self
+            .target
+            .lock()
+            .await
+            .clone()
+            .filter(|t| !t.lost.is_cancelled());
+        if current.as_ref().is_some_and(|t| t.sensitive) {
+            return Err("target-changed");
+        }
+        let target = if direct {
+            let t = current.ok_or("target-changed")?;
+            t.check().await?;
+            Some(t)
+        } else {
+            None
+        };
         let provider = self.provider.clone().ok_or(self.config_error)?;
         let notification = if self.demo {
             0
@@ -149,8 +168,16 @@ impl Engine {
             if !viki_core::doctor::executable("pw-record") {
                 return Err("audio-unavailable");
             }
-            self.notice(0, self.locale.text("notice.recording"), true)
-                .await?
+            self.notice(
+                0,
+                self.locale.text(if direct {
+                    "notice.direct"
+                } else {
+                    "notice.recording"
+                }),
+                true,
+            )
+            .await?
         };
         state.cancel.cancel();
         let id = uuid::Uuid::new_v4().to_string();
@@ -170,12 +197,31 @@ impl Engine {
         let engine = self.clone();
         let task_id = id.clone();
         tokio::spawn(async move {
-            let result = engine.run(&task_id, provider, stop, cancel).await;
+            let result = engine
+                .run(&task_id, provider, stop, cancel.clone(), target)
+                .await;
+            if result == Err("target-changed") {
+                cancel.cancel();
+                engine.invalidate(&task_id).await;
+                return;
+            }
             if let Err(code) = result {
                 engine.transition(&task_id, "error", None, code).await;
             }
         });
         Ok(id)
+    }
+
+    async fn invalidate(&self, id: &str) {
+        let mut state = self.state.lock().await;
+        if state.id != id {
+            return;
+        }
+        let notification = state.notification;
+        *state = State::default();
+        drop(state);
+        self.close_notice(notification).await;
+        self.emit("idle", "").await;
     }
 
     async fn run(
@@ -184,29 +230,67 @@ impl Engine {
         provider: Provider,
         stop: CancellationToken,
         cancel: CancellationToken,
+        target: Option<Target>,
     ) -> Result<()> {
-        let bytes = if self.demo {
-            tokio::select! {
-                biased;
-                _ = cancel.cancelled() => return Err("cancelled"),
-                _ = stop.cancelled() => (),
-                _ = tokio::time::sleep(Duration::from_secs(self.max_seconds)) => (),
+        let lost = target.as_ref().map(|t| t.lost.clone()).unwrap_or_default();
+        let recording = async {
+            if self.demo {
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => return Err("cancelled"),
+                    _ = stop.cancelled() => (),
+                    _ = tokio::time::sleep(Duration::from_secs(self.max_seconds)) => (),
+                }
+                Ok(audio::wav(&[0; 32000]))
+            } else {
+                audio::capture(self.max_seconds, provider.max_audio_bytes, &stop, &cancel).await
             }
-            audio::wav(&[0; 32000])
-        } else {
-            audio::capture(self.max_seconds, provider.max_audio_bytes, &stop, &cancel).await?
+        };
+        let bytes = tokio::select! {
+            biased;
+            _ = lost.cancelled() => return Err("target-changed"),
+            bytes = recording => bytes?,
         };
         if !self.transition(id, "transcribing", None, "none").await {
             return Err("cancelled");
         }
-        let text =
-            provider::transcribe(&provider, bytes, self.language.as_deref(), &[], &cancel).await?;
+        if let Some(t) = &target {
+            t.check().await?;
+        }
+        let text = tokio::select! {
+            biased;
+            _ = lost.cancelled() => return Err("target-changed"),
+            result = provider::transcribe(&provider, bytes, self.language.as_deref(), &[], &cancel) => result?,
+        };
+        if let Some(t) = target {
+            t.check().await?;
+            if target::representable(&text) {
+                let mut state = self.state.lock().await;
+                if state.id != id || cancel.is_cancelled() {
+                    return Err("cancelled");
+                }
+                state.phase = "committing";
+                let notification = state.notification;
+                self.emit("committing", id).await;
+                // Serialize cancel against this bounded, one-shot commit. No retry on lost receipt.
+                t.exchange(text).await.map_err(|_| "commit-unknown")?;
+                *state = State::default();
+                drop(state);
+                self.close_notice(notification).await;
+                self.emit("idle", "").await;
+                return Ok(());
+            }
+        }
         if self.transition(id, "preview", Some(text), "none").await {
             // Expire transient previews; no history is persisted.
             let engine = self.clone();
             let id = id.to_owned();
             tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_secs(300)).await;
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(300)) => (),
+                    _ = lost.cancelled() => (),
+                    _ = cancel.cancelled() => return,
+                }
                 let mut state = engine.state.lock().await;
                 if state.id == id && state.phase == "preview" {
                     state.cancel.cancel();
@@ -235,6 +319,7 @@ impl Engine {
 #[zbus(prefix = "io.github.peedy2495.Viki1.Error")]
 enum Error {
     Busy(String),
+    TargetChanged(String),
     NotConfigured(String),
     NotAvailable(String),
     InvalidState(String),
@@ -244,6 +329,7 @@ enum Error {
 
 fn bus_error(code: &'static str) -> Error {
     match code {
+        "target-changed" => Error::TargetChanged(code.into()),
         "busy" => Error::Busy(code.into()),
         "not-configured" | "invalid-config" | "unsupported" => Error::NotConfigured(code.into()),
         _ => Error::NotAvailable(code.into()),
@@ -255,7 +341,39 @@ struct Control(Engine);
 #[zbus::interface(name = "io.github.peedy2495.Viki1.Control")]
 impl Control {
     async fn start(&self) -> std::result::Result<String, Error> {
-        self.0.start().await.map_err(bus_error)
+        self.0.start(false).await.map_err(bus_error)
+    }
+    async fn bind_input(
+        &self,
+        sensitive: bool,
+        layout: String,
+    ) -> std::result::Result<OwnedFd, Error> {
+        let (target, fd) = Target::bind(sensitive, layout).map_err(bus_error)?;
+        if let Some(old) = self.0.target.lock().await.replace(target) {
+            old.lost.cancel();
+        }
+        if sensitive {
+            let state = self.0.state.lock().await;
+            if matches!(state.phase, "recording" | "transcribing" | "preview") {
+                state.cancel.cancel();
+                let id = state.id.clone();
+                drop(state);
+                self.0.invalidate(&id).await;
+            }
+        }
+        Ok(fd)
+    }
+    async fn dictate(&self) -> std::result::Result<String, Error> {
+        let state = self.0.state.lock().await;
+        if state.phase == "recording" {
+            state.stop.cancel();
+            return Ok(state.id.clone());
+        }
+        if !matches!(state.phase, "idle" | "error") {
+            return Err(Error::Busy("busy".into()));
+        }
+        drop(state);
+        self.0.start(true).await.map_err(bus_error)
     }
     async fn toggle(&self) -> std::result::Result<String, Error> {
         let state = self.0.state.lock().await;
@@ -316,6 +434,32 @@ impl Control {
     async fn doctor(&self) -> HashMap<String, String> {
         let mut result = viki_core::doctor::probe(Some(&self.0.connection)).await;
         let state = self.0.state.lock().await;
+        if let Some(t) = self
+            .0
+            .target
+            .lock()
+            .await
+            .as_ref()
+            .filter(|t| !t.lost.is_cancelled())
+        {
+            if !t.layout.is_empty()
+                && t.layout.len() <= 96
+                && t.layout
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || " ()+_-,".contains(c))
+            {
+                result.insert("keyboard-layout".into(), t.layout.clone());
+            }
+            result.insert(
+                "text-input".into(),
+                if t.sensitive {
+                    "diag.private"
+                } else {
+                    "diag.gtk"
+                }
+                .into(),
+            );
+        }
         result.insert("state".into(), state.phase.into());
         result.insert("last-error".into(), state.error.into());
         result.insert(
@@ -378,6 +522,7 @@ async fn run() -> Result<()> {
         .map_err(|_| "session-bus-unavailable")?;
     let engine = Engine {
         state: Arc::new(Mutex::new(State::default())),
+        target: Arc::default(),
         provider: loaded.ok(),
         config_error,
         demo: options.demo,

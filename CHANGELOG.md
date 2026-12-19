@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.0.2 – 2026-12-19
+
+- Add a native Qt 6 control window, tray, preview, manual copy, OpenAI key setup
+  and opt-in GlobalShortcuts portal bindings with CLI alternatives.
+- Add an optional GTK 4 input method and a separate dictate command. Bind each
+  request to a focus generation and check privacy before direct Unicode commit.
+- Probe desktop services, portal support, Wayland globals and keyboard layout.
+- Test HTTP multipart transport, X11/Wayland GTK input and a mock shortcut portal.
+- Ship desktop assets, the input module and binaries in DEB/RPM packages.
 
 - Use English for repository documentation, specification, comments and development metadata.
 - Add shared English/German application catalogs, locale selection and English fallback;

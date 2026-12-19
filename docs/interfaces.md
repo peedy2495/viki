@@ -1,7 +1,7 @@
 # Interface contract v1
 
-These contracts guide Rust/Kotlin adapters. The initial subset is recorded in
-[release notes](releases/0.0.1.md); not every backend is implemented. Async work
+These contracts guide Rust/Kotlin adapters. The Linux MVP subset is recorded in
+[release notes](releases/0.0.2.md); not every backend is implemented. Async work
 requires a deadline and cancellation. Release resources on error, cancellation
 and process exit.
 
@@ -45,7 +45,7 @@ reliable focus identity, offer preview only; an unchecked confirmation does not
 replace binding. Users may choose an explicitly enabled clipboard fallback for
 manual transfer. Never request blanket device reads for layout/focus detection.
 
-Future environment probes cover session type, desktop hints, Wayland/X11,
+Current environment probes cover session type, desktop hints, Wayland/X11,
 D-Bus, portals, protocols, uinput, layout and audio. Doctor contains concrete,
 redacted findings only.
 
@@ -55,6 +55,8 @@ Bus and object identifiers are in ARCHITECTURE.md.
 
 | Method | Input/output | CLI |
 | --- | --- | --- |
+| BindInput | (b restricted, s layout) -> (h descriptor) | GTK 4 module only |
+| Dictate | () -> (s sessionId), direct start or stop | vikictl dictate |
 | Start | () -> (s sessionId) | vikictl start |
 | Toggle | () -> (s sessionId), started/stopped session | vikictl toggle |
 | Stop | () -> () | vikictl stop |
@@ -66,7 +68,7 @@ Bus and object identifiers are in ARCHITECTURE.md.
 Signal: `StateChanged(s state, s sessionId)`. Error names use
 `io.github.peedy2495.Viki1.Error.<Code>`, e.g. Busy, PermissionDenied or
 NotConfigured. Repeated Start while active is busy. D-Bus message bodies never
-contain audio, keys or transcript text. Future native settings UI and protected
+contain audio, keys or transcript text. Native settings UI and protected
 storage handle configuration/keys, not secret-bearing shell arguments.
 
 Ordinary CLI/diagnostics do not disclose content. Explicit `vikictl preview` is
@@ -78,6 +80,25 @@ Protocol keys, state identifiers and error codes stay English and stable.
 Current Doctor values use message IDs such as `diag.no-text-input` for guidance;
 CLI presentation resolves those IDs in the user's locale. D-Bus clients should
 not parse translated CLI text. Localization never changes transcript bytes.
+
+### Linux direct input
+
+BindInput replaces the current focus generation. The descriptor carries a
+private Unix stream. Each frame has a four-byte unsigned big-endian byte count,
+then UTF-8 data (up to 400000 bytes). Zero length requests a focus/privacy
+check. The module replies with one byte of value 1 for a positive check or
+after emitting the GTK commit signal. This acknowledges dispatch only. A
+widget may still filter or truncate input. Any other response, disconnect or
+two-second timeout invalidates the generation. Never retry a missing receipt.
+
+Dictate needs a live unrestricted peer. Focus out, client replacement, a
+watched layout change or sensitivity change invalidates the peer. The module
+never reads text, key streams or selection content for VIKI. Single-line
+Unicode bypasses key mapping. Control characters, line separators and empty
+results fall back to preview. The module checks focus and visibility again
+synchronously before emitting commit. No simulated keys or submission.
+Ordinary Start and Toggle remain preview commands. Recording mode is set at
+start and never upgraded by a stop command.
 
 ## Android adapters
 

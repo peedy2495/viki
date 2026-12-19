@@ -12,17 +12,19 @@ The authoritative requirements and development phases are in
 Phase 1 is complete: monorepository, architecture, interfaces, versioned data
 formats, provider specification and test strategy with offline contract checks.
 
-Phase 2 started with development release **0.0.1**: a native Linux service,
-CLI, diagnostics, PipeWire capture and transcription with explicit terminal
-preview. Automatic text injection, focus adapters and the Qt GUI remain open.
+Phase 2 delivers the **0.0.2 Linux MVP**. Launch `viki` for Qt desktop controls,
+explicit preview and shortcut setup. Bind `vikictl dictate` for direct input
+in compatible GTK 4 editors using `GTK_IM_MODULE=viki`. Other applications use
+preview and optional manual copy. See the [Linux guide](linux/README.md).
+
 Android and subsequent expansion phases have not started.
 
 [Downloads](https://github.com/peedy2495/viki/releases) include DEB, RPM, a source
 archive and SHA-256/SHA-512 checksums. See the
-[0.0.1 scope and limitations](docs/releases/0.0.1.md).
+[0.0.2 scope and limitations](docs/releases/0.0.2.md).
 
 1. Foundations – complete
-2. Linux MVP – in progress
+2. Linux MVP – implemented for a limited GTK 4 target, wider testing open
 3. Android MVP – planned
 4. Expansion – planned
 5. Publication – planned, with initial Linux packaging brought forward

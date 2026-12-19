@@ -31,7 +31,7 @@ jobs:
       - name: Install build and runtime test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm dpkg-dev cpio file binutils dbus-daemon dbus-user-session pipewire-bin libsecret-tools
+          sudo apt-get install -y --no-install-recommends rpm dpkg-dev cpio file binutils dbus-daemon dbus-user-session pipewire-bin libsecret-tools qt6-base-dev libgtk-4-dev xvfb xauth weston
           python -m pip install -r requirements-dev.txt
           export RUSTUP_HOME="$RUNNER_TEMP/viki-rustup"
           echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
@@ -60,6 +60,8 @@ jobs:
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
           cargo build --workspace --release --locked
+          sh scripts/build-desktop.sh
+          dbus-run-session -- build/portal-test
       - name: Test native session service without microphone or API
         run: dbus-run-session -- python linux/tests/smoke.py --bin-dir target/release
       - name: Build DEB, RPM, source and checksums
@@ -80,6 +82,9 @@ jobs:
           cmp shared/locales/de.json /usr/share/viki/locales/de.json
           test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"
           dbus-run-session -- python linux/tests/smoke.py --bin-dir /usr/bin
+          QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
+          dbus-run-session -- sh linux/tests/input.sh build/input-test
+          dbus-run-session -- xvfb-run -a sh linux/tests/wayland.sh build/input-test
           dpkg-deb --contents dist/*.deb
           rpm -qpl dist/*.rpm
       - name: Test RPM installation on Fedora 45
@@ -88,6 +93,8 @@ jobs:
             dnf --setopt=tsflags= install -y /packages/*.rpm python3 dbus-daemon diffutils
             vikid --version
             vikictl --version
+            QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
+            test -f /usr/lib64/gtk-4.0/4.0.0/immodules/libim-viki.so
             cmp /license.expected /usr/share/licenses/viki/LICENSE
             cmp /locales.expected/de.json /usr/share/viki/locales/de.json
             test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"

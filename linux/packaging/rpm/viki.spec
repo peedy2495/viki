@@ -4,15 +4,14 @@ Release: 1
 Summary: Voice-Integrated Keyboard Input for Linux (development preview)
 License: MIT
 URL: https://github.com/peedy2495/viki
-Requires: dbus, pipewire-utils, libsecret
+Requires: dbus, pipewire-utils, libsecret, qt6-qtsvg, qt6-qtwayland, wayland-utils
 AutoReqProv: yes
 %global debug_package %{nil}
 %global _build_id_links none
 
 %description
-Native session service and CLI with bounded PipeWire capture, configurable
-transcription and explicit terminal preview. Automatic text injection is
-disabled. No API credentials are included. Licensed under MIT.
+Native Qt controls, CLI, PipeWire capture and configurable transcription.
+Explicit preview and optional GTK 4 input. No API credentials included.
 
 %prep
 
@@ -23,6 +22,10 @@ mkdir -p %{buildroot}
 cp -a %{_sourcedir}/stage/. %{buildroot}/
 
 %files
+/usr/bin/viki
+/usr/lib64/gtk-4.0/4.0.0/immodules/libim-viki.so
+/usr/share/applications/io.github.peedy2495.Viki.desktop
+/usr/share/icons/hicolor/scalable/apps/io.github.peedy2495.Viki.svg
 /usr/bin/vikid
 /usr/bin/vikictl
 /usr/lib/systemd/user/viki.service
@@ -32,5 +35,7 @@ cp -a %{_sourcedir}/stage/. %{buildroot}/
 %license /usr/share/licenses/viki
 
 %changelog
+* Sat Dec 19 2026 VIKI contributors <noreply@github.com> - 0.0.2-1
+- Add Qt desktop controls, portal shortcuts and GTK 4 input.
 * Sat Dec 19 2026 VIKI contributors <noreply@github.com> - 0.0.1-1
 - Initial Linux development release.

@@ -12,6 +12,7 @@ pub struct Options {
 pub enum Action {
     Start,
     Toggle,
+    Dictate,
     Stop,
     Cancel,
     Preview,
@@ -47,7 +48,7 @@ impl Options {
                     .help_heading(heading),
             );
         for name in [
-            "start", "toggle", "stop", "cancel", "preview", "status", "doctor",
+            "start", "toggle", "dictate", "stop", "cancel", "preview", "status", "doctor",
         ] {
             command = command.mut_subcommand(name, |subcommand| {
                 subcommand
