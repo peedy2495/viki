@@ -1,0 +1,9 @@
+# Lokale Zugangsdaten und Umgebungsdateien
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Lokale Betriebssystemdateien
+.DS_Store
+Thumbs.db
