@@ -1,0 +1,123 @@
+name: Linux build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install build and runtime test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm dpkg-dev cpio file binutils dbus-daemon dbus-user-session pipewire-bin libsecret-tools
+          python -m pip install -r requirements-dev.txt
+          rustup show active-toolchain
+      - name: Check release version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, tomllib
+          version = pathlib.Path('VERSION').read_text().strip()
+          manifest = tomllib.loads(pathlib.Path('Cargo.toml').read_text())
+          assert version == manifest['workspace']['package']['version']
+          if os.environ['REF_TYPE'] == 'tag':
+              assert os.environ['REF_NAME'] == f'v{version}', 'tag/version mismatch'
+          PY
+      - name: Check data contracts and tooling
+        run: |
+          python scripts/validate.py
+          python -m unittest discover -s tests -v
+          git diff --check
+      - name: Check native code
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+          cargo build --workspace --release --locked
+      - name: Test native session service without microphone or API
+        run: dbus-run-session -- python linux/tests/smoke.py --bin-dir target/release
+      - name: Build DEB, RPM, source and checksums
+        run: |
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          python scripts/package.py
+          python scripts/release_assets.py
+          cd dist
+          sha256sum --check SHA256SUMS
+          sha512sum --check SHA512SUMS
+      - name: Test DEB installation and packaged binaries
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          vikid --version
+          vikictl --version
+          dbus-run-session -- python linux/tests/smoke.py --bin-dir /usr/bin
+          dpkg-deb --contents dist/*.deb
+          rpm -qpl dist/*.rpm
+      - name: Test RPM installation on Fedora 45
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/linux/tests:/tests:ro" fedora:45 bash -euc '
+            dnf install -y /packages/*.rpm python3 dbus-daemon
+            vikid --version
+            vikictl --version
+            dbus-run-session -- python3 /tests/smoke.py --bin-dir /usr/bin
+          '
+      - name: Preserve release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: viki-linux-release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: viki-linux-release
+          path: dist
+      - name: Verify all payloads before publication
+        run: |
+          python3 scripts/release_assets.py --verify-only
+          cd dist
+          sha256sum --check SHA256SUMS
+          sha512sum --check SHA512SUMS
+      - name: Publish development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="$(cat VERSION)"
+          test "$RELEASE_TAG" = "v$version"
+          gh release create "$RELEASE_TAG" dist/* --verify-tag --prerelease --title "VIKI $version" --notes-file "docs/releases/$version.md"

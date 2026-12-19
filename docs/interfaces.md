@@ -1,7 +1,7 @@
 # Schnittstellenvertrag v1
 
-Diese sprachneutralen Verträge sind Vorgaben für die späteren Rust-/Kotlin-Adapter,
-keine bereits implementierten Backends. Async-Operationen benötigen Deadline und
+Diese Verträge sind Vorgaben für Rust-/Kotlin-Adapter. Der Teilumfang von 0.0.1
+steht in docs/releases/0.0.1.md; nicht alle Backends sind bereits implementiert. Async-Operationen benötigen Deadline und
 Abbruchsignal. Ressourcen werden bei Fehler, Abbruch und Prozessende freigegeben.
 
 ## Gemeinsame Typen
@@ -60,7 +60,7 @@ Schnittstelle und Objekt stehen in ARCHITECTURE.md. V1-Methoden:
 | `Toggle` | `() -> (s sessionId)`; gestoppte oder gestartete Sitzung | `vikictl toggle` |
 | `Stop` | `() -> ()` | `vikictl stop` |
 | `Cancel` | `() -> ()` | `vikictl cancel` |
-| `Preview` | `() -> ()`; öffnet lokale Vorschau | `vikictl preview` |
+| `Preview` | `() -> (h descriptor)`; einmaliger privater UTF-8-Stream | `vikictl preview` |
 | `GetStatus` | `() -> (s state, s sessionId)`; leerer String ohne Sitzung | `vikictl status` |
 | `Doctor` | `() -> (a{ss} diagnostics)` | `vikictl doctor` |
 
@@ -70,7 +70,11 @@ Signal `StateChanged(s state, s sessionId)`. Fehlernamen verwenden
 liefern Busy. Der Bus transportiert weder Audio noch API-Schlüssel oder
 Transkriptinhalte. Konfigurations-/Schlüsselverwaltung erfolgt über die native
 Einstellungsoberfläche und geschützte Speicher, nicht über Shell-Argumente.
-CLI-Ausgaben und Diagnose dürfen ebenfalls keine Inhalte offenlegen.
+Diagnose und normale CLI-Ausgaben dürfen ebenfalls keine Inhalte offenlegen.
+Ausnahme ist das ausdrücklich aufgerufene `vikictl preview`: Es liest einmalig
+den privaten Stream, neutralisiert Terminal-Steuerzeichen und zeigt den Text an.
+Der D-Bus-Body enthält nur den Dateideskriptor; kein Transkript als String.
+In 0.0.1 darf Start eine alte Vorschau verwerfen; Stop/Cancel bleiben idempotent.
 
 ## Android-Adapter
 

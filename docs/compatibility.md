@@ -1,7 +1,8 @@
 # Kompatibilitätsmatrix
 
-Stand: Phase 1, 2026-12-19. Keine native Anwendung oder Desktop-Integration
-implementiert. Der erfolgreiche Datenvertragstest ersetzt keine Plattformprüfung.
+Stand: 0.0.1, 2026-12-19. Native CLI/Dienst und Demo-Ablauf sind implementiert
+und auf privatem D-Bus getestet. Automatische Desktop-Texteingabe fehlt; die
+folgenden Desktopzeilen bleiben deshalb geplant. Kein Mikrofon-/Live-API-Test.
 
 Zulässige Status: **Implementiert und getestet**, **Implementiert, aber ungetestet**,
 **Experimentell**, **Geplant**, **Nicht unterstützt**.
@@ -43,3 +44,13 @@ Die Liste ist eine Testplanung, keine Festlegung von compileSdk/targetSdk oder
 Behauptung, Android 16 sei die neueste stabile Version. Der Release-Stand wird
 beim tatsächlichen Android-Build geprüft. Passwortsicherheit, Offline-Eingabe und
 Kontextbindung sind auf jedem unterstützten API-Level separat abzunehmen.
+
+## Linux-Grundfunktionen 0.0.1
+
+| Bereich | Status | Nachweis/Grenze |
+| --- | --- | --- |
+| Rust-CLI, Dienst, Zustandswechsel, Demo-Vorschau | Implementiert und getestet | cargo test und isolierter D-Bus-Smoke-Test; kein Mikrofon |
+| Provider-Feld-Allowlist und Antwortnormalisierung | Implementiert und getestet | Offline-Unit-Tests; kein tatsächlicher HTTP-Upload |
+| PipeWire-Recorder, Desktopbenachrichtigung, Secret-Service-Abfrage | Implementiert, aber ungetestet | Reader-/WAV-Tests vorhanden; echter Desktop-/Mikrofonlauf offen |
+| Automatische Eingabe, Fokus-/Layoutadapter, Portalkürzel, Qt-GUI | Geplant | In 0.0.1 gesperrt/nicht enthalten |
+| DEB/RPM und Release-Dateien | Implementiert | GitHub Actions führt Build-, Installations- und Hashprüfungen aus |

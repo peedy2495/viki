@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Build DEB/RPM from tested release binaries. No privileges or install scripts."""
+import argparse
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def build(output, binary_dir):
+    version = (ROOT / 'VERSION').read_text().strip()
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise ValueError('invalid VERSION')
+    output = output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    work = ROOT / 'build/packaging'
+    if work.exists():
+        shutil.rmtree(work)
+    stage = work / 'stage'
+    for binary in ('vikid', 'vikictl'):
+        destination = stage / 'usr/bin' / binary
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(binary_dir / binary, destination)
+        destination.chmod(0o755)
+    for source, target in [
+        ('linux/packaging/systemd/viki.service', 'usr/lib/systemd/user/viki.service'),
+        ('linux/packaging/dbus/io.github.peedy2495.Viki1.service', 'usr/share/dbus-1/services/io.github.peedy2495.Viki1.service'),
+        ('README.md', 'usr/share/doc/viki/README.md'),
+        ('SECURITY.md', 'usr/share/doc/viki/SECURITY.md'),
+        ('linux/README.md', 'usr/share/doc/viki/LINUX.md'),
+        (f'docs/releases/{version}.md', 'usr/share/doc/viki/RELEASE.md'),
+    ]:
+        destination = stage / target
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / source, destination)
+    for directory in ('schemas', 'providers', 'profiles', 'layouts', 'vocabulary'):
+        shutil.copytree(ROOT / 'shared' / directory, stage / 'usr/share/viki' / directory)
+
+    deb_root = work / 'deb'
+    shutil.copytree(stage, deb_root)
+    (deb_root / 'DEBIAN').mkdir()
+    control = (ROOT / 'linux/packaging/debian/control.in').read_text().replace('@VERSION@', version)
+    (deb_root / 'DEBIAN/control').write_text(control)
+    deb = output / f'viki_{version}_amd64.deb'
+    subprocess.run(['dpkg-deb', '--root-owner-group', '--build', str(deb_root), str(deb)], check=True)
+
+    rpm_top = work / 'rpm'
+    for directory in ('BUILD', 'BUILDROOT', 'RPMS', 'SOURCES', 'SPECS', 'SRPMS'):
+        (rpm_top / directory).mkdir(parents=True, exist_ok=True)
+    subprocess.run(['rpmbuild', '-bb', '--define', f'_topdir {rpm_top}', '--define', f'_sourcedir {work}',
+                    '--define', f'viki_version {version}', '--target', 'x86_64',
+                    str(ROOT / 'linux/packaging/rpm/viki.spec')], check=True)
+    rpms = list((rpm_top / 'RPMS').rglob('*.rpm'))
+    if len(rpms) != 1:
+        raise ValueError('expected exactly one binary RPM')
+    shutil.copy2(rpms[0], output / rpms[0].name)
+    return deb, output / rpms[0].name
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--binary-dir', type=Path, default=ROOT / 'target/release')
+    args = parser.parse_args()
+    build(args.output, args.binary_dir.resolve())

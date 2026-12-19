@@ -1,6 +1,7 @@
 # TranscriptionProvider v1
 
-Status: spezifiziert, kein produktiver Netzwerkadapter implementiert. Die
+Status: spezifiziert; nativer Rust-Mock und OpenAI-kompatibler Datei-Adapter
+in 0.0.1 implementiert, ohne echten API-Aufruf getestet. Die
 JSON-Dateien in diesem Verzeichnis sind Konfigurationsbeispiele; `mock.json`
 ist der sichere Standard für synthetische Vertragsprüfungen.
 
@@ -109,8 +110,8 @@ zukünftigen Clients müssen beide Limits auch bei langsamen Streams einhalten.
 `mock://synthetic` ist eine interne Kennung ohne Netzwerk-/DNS-Auflösung und
 ohne Authentifizierung. Der Phase-1-Testkorpus liefert synthetische Request-,
 Ergebnis- und Fehlerobjekte unter `shared/testdata`; der Vertragsvalidator
-prüft diese ohne Netz. Ein ausführbarer nativer Mock-Adapter wird vor den
-MVP-Integrationstests gemäß derselben Schnittstelle erstellt.
+prüft diese ohne Netz. Der native Mock-Adapter und der isolierte D-Bus-Test nutzen diese synthetische
+Grenze bereits ohne Aufnahme oder Netz. HTTP-Upload-/Gerätetests sind noch offen.
 
 Abnahme eines späteren Adapters erfordert Größen-/Deadlineprüfungen, Abbruch,
 Fehlernormalisierung, Header-Redaktion, Redirect-Verbot, Kontextwechsel und

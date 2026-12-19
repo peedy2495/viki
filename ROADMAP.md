@@ -21,14 +21,18 @@ Abnahme: `scripts/validate.py`, `python -m unittest discover -s tests -v` und
 Umfang und offene Plattformnachweise stehen in
 [docs/test-strategy.md](docs/test-strategy.md).
 
-## Phase 2 – Linux MVP: nicht begonnen
+## Phase 2 – Linux MVP: in Arbeit (0.0.1)
 
-- [ ] Native Rust-Toolchain und Abhängigkeiten anhand aktueller stabiler Releases festlegen.
+- [x] Rust 1.100.0, Workspace und Cargo.lock für Dienst, CLI und Adapter festlegen.
 - [ ] Wayland-/Desktop-/Portal-/Audio-Fähigkeiten erkennen; sichere Backendauswahl.
-- [ ] Mikrofonaufnahme und begrenzte flüchtige Audiopipeline.
-- [ ] Nativer Mock- und OpenAI-Adapter mit lokalen Fake-Transporttests.
+- [x] Begrenzte flüchtige PipeWire-/WAV-Audiopipeline implementieren; reale Mikrofontests offen.
+- [x] Nativen Mock- und OpenAI-kompatiblen Adapter implementieren; Allowlist-/Antworttests ohne Netz.
+- [ ] Vollständige HTTP-Transporttests und ausdrücklich freigegebene Live-API-Tests.
 - [ ] Sichere, kontextgebundene Unicode-Ausgabe ohne automatisches Absenden.
-- [ ] Hotkeys, `vikictl`, Sitzungsdienst und `vikictl doctor`.
+- [x] `vikictl`, Sitzungsdienst, Zustandswechsel und `vikictl doctor`.
+- [x] Manuell konfigurierbare Desktop-Shortcuts über CLI ermöglichen.
+- [ ] Native Portal-Hotkeys, Layout-/Fokusadapter und Qt-Oberfläche.
+- [x] GitHub Actions für DEB/RPM/Quellarchiv und SHA-256-/SHA-512-Dateien, Releaseversion 0.0.1.
 - [ ] Tatsächliche Desktopkompatibilität nachweisen und Matrix aktualisieren.
 
 ## Phase 3 – Android MVP: nicht begonnen
@@ -48,12 +52,14 @@ Umfang und offene Plattformnachweise stehen in
 
 ## Phase 5 – Veröffentlichung: nicht begonnen
 
-- [ ] Linux-Pakete, Android-APK und reproduzierbare Builds.
-- [ ] Vollständige automatisierte Plattformtests und CI-Pipelines.
+- [x] Erste Linux-DEB-/RPM-Pakete und Quellarchiv in Phase 2 vorziehen.
+- [ ] Android-APK und vollständig reproduzierbare Builds.
+- [x] Erste Linux-CI-Pipeline mit Paketinstallations- und D-Bus-Tests.
+- [ ] Vollständige automatisierte Plattformtests.
 - [ ] Vollständige Build-/Installations-/Nutzungsdokumentation.
 - [ ] Release-Versionierung und signierte Veröffentlichungen.
 - [ ] Open-Source-Lizenz festlegen und privaten Sicherheitsmeldekanal bestätigen.
 
-Die Grundlagenprüfung ersetzt keine native Funktionalität. Folgephasen werden
+Die Grundlagenprüfung ersetzt keine native Funktionalität. Phase 2 ist beauftragt. Weitere Folgephasen werden
 nur nach weiterem Auftrag umgesetzt; echte kostenpflichtige API-Aufrufe bleiben
 gesondert freigabepflichtig.

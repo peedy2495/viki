@@ -1,6 +1,7 @@
 # VIKI – Architektur
 
-Status: Phase-1-Entwurf, Vertragsversion 1. Keine Anwendung implementiert.
+Status: Vertragsversion 1; Phase 2 mit Linux-Entwicklungsrelease 0.0.1 begonnen.
+Implementierungsumfang und offene Punkte: docs/releases/0.0.1.md.
 Die Anforderungen stehen in [description.md](description.md); spätere technische
 Entscheidungen dürfen die dortigen Datenschutzgrenzen nicht aufweichen.
 
@@ -31,8 +32,8 @@ die Kopplung von Android-IME-Lebenszyklus und Linux-Sitzungsintegration.
 
 - Linux: Rust für Dienst, CLI und Systemadapter. GUI als separater Qt-6/QML-Prozess;
   keine GUI-Bibliothek im Dienst. Systemfarben, Skalierung und Portale werden
-  über die GUI-/Backend-Grenzen angebunden. Toolchain- und Bibliotheksversionen
-  werden beim Linux-MVP anhand eines tatsächlichen Builds festgeschrieben.
+  über die GUI-/Backend-Grenzen angebunden. Rust 1.100.0 und Cargo.lock sind für 0.0.1 festgeschrieben. Die Qt-GUI
+  ist noch nicht implementiert.
 - Android: Kotlin, `InputMethodService`/`InputConnection`, Compose ausschließlich
   für Einstellungen; eigene latenzarme View für Tastaturinteraktion. API 28 ist
   das angestrebte Minimum. Keystore-gestützte Schlüsselablage und DataStore für
@@ -59,8 +60,8 @@ und Prüfgrenzen stehen in [docs/sources.md](docs/sources.md).
 6. Direkt vor der Ausgabe werden Kontextbindung und Ausgabefähigkeit erneut
    geprüft. Keine simulierte Enter-Taste zum automatischen Absenden.
 
-CLI und GUI kommunizieren ausschließlich im Benutzer-Sitzungsbus mit dem
-Dienst, nicht über einen offenen TCP-Port. Der geplante Dienstname lautet
+CLI und später die GUI kommunizieren ausschließlich im Benutzer-Sitzungsbus mit dem
+Dienst, nicht über einen offenen TCP-Port. Der Dienstname lautet
 `io.github.peedy2495.Viki1`, Objektpfad `/io/github/peedy2495/Viki1`, Schnittstelle
 `io.github.peedy2495.Viki1.Control`. Der Dienst läuft ohne Root und ohne globale
 Leserechte auf physische Eingabegeräte. Methodensignaturen und Lebenszyklen
@@ -90,8 +91,10 @@ Speicherung gesperrt. Der normale Tastaturpfad funktioniert ohne Internet.
 
 Zustände: `idle`, `recording`, `transcribing`, `preview`, `committing`, `error`.
 Pro Plattforminstanz ist maximal eine Sprachsitzung aktiv. Jede Sitzung besitzt
-eine neue `sessionId`; jeder Provider-Aufruf eine neue `requestId`. Ein lokales
-`targetToken` bindet das Ziel und wird niemals an den Provider gesendet.
+eine neue `sessionId`; jeder Provider-Aufruf eine neue `requestId`. Ein späterer lokaler
+`targetToken` bindet das Ziel und wird niemals an den Provider gesendet. In 0.0.1
+gibt es noch keine Fokus-/Zielerkennung und deshalb keinerlei automatische Ausgabe.
+Die manuelle Vorschau ist nicht an ein fremdes Eingabefeld gebunden.
 
 | Ereignis | Vorzustand | Folgezustand |
 | --- | --- | --- |
@@ -125,3 +128,14 @@ Verträge und semantische Regeln stehen in [docs/data-formats.md](docs/data-form
 der Providervertrag in [shared/providers/SPEC.md](shared/providers/SPEC.md).
 Sicherheitsanforderungen und offene Nachweise stehen in
 [SECURITY.md](SECURITY.md) und [docs/test-strategy.md](docs/test-strategy.md).
+
+## Implementierungsstand 0.0.1
+
+Rust-Dienst, CLI, PipeWire-Audio, Secret-Service-Abfrage, Provideradapter und
+Statusbenachrichtigungen sind implementiert. Kein Settings-Import oder Profilrenderer.
+Vorschau ist in 0.0.1 ausschließlich explizit im Terminal verfügbar. D-Bus
+transportiert dafür einen privaten UNIX-Dateideskriptor, keinen Text im Body.
+Abruf verbraucht die Vorschau; ein neuer Start verwirft eine bestehende Vorschau.
+Ohne Abruf verfällt sie nach fünf Minuten. Automatische Ausgabe und die übrigen
+Backend-Verträge bleiben geplant; die oben beschriebene Zielbindung ist ihr
+verbindliches Abnahmekriterium, keine behauptete Fähigkeit dieses Releases.

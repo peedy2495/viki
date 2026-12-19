@@ -15,18 +15,24 @@ Phase 1 – Grundlagen ist abgeschlossen: Monorepository, Architektur,
 Schnittstellen, versionierte Datenformate, Provider-Spezifikation und
 Teststrategie mit ausführbarer Offline-Vertragsprüfung.
 
-Es gibt noch keine installierbare Linux-/Android-Anwendung und keinen
-produktiven Provideradapter. Die Phasen 2–5 sind nicht begonnen.
+Phase 2 ist mit Entwicklungsrelease **0.0.1** begonnen: nativer Linux-Dienst,
+CLI, Diagnose, PipeWire-Aufnahme und Transkription mit expliziter Terminalvorschau.
+Automatische Texteingabe, Fokusadapter und Qt-GUI sind noch offen. Android und
+die weiteren Ausbauphasen sind nicht begonnen.
+
+[Downloads und Release-Dateien](https://github.com/peedy2495/viki/releases)
+mit DEB, RPM, Quellarchiv und SHA-256-/SHA-512-Prüfsummen;
+[Umfang und Einschränkungen von 0.0.1](docs/releases/0.0.1.md).
 
 Die geplanten Phasen sind:
 
 1. Grundlagen – abgeschlossen
-2. Linux MVP
+2. Linux MVP – in Arbeit
 3. Android MVP
 4. Ausbau
 5. Veröffentlichung
 
-Die nächste Phase beginnt erst nach einem gesonderten Auftrag. Details stehen
+Weitere Phasen beginnen erst nach einem gesonderten Auftrag. Details stehen
 in [ROADMAP.md](ROADMAP.md) und [CHANGELOG.md](CHANGELOG.md).
 
 ## Einstieg
@@ -52,8 +58,9 @@ python3 -m venv .venv
 
 Die acht JSON-Schemas werden mit positiven und negativen synthetischen
 Beispielen geprüft. Python ist kein Bestandteil der geplanten Anwendungen.
-Die Verzeichnisstruktur entspricht der Spezifikation; Plattform-Unterordner
-enthalten bis zu ihrer Umsetzungsphase nur Platzhalter.
+Die Verzeichnisstruktur entspricht der Spezifikation. Native Build-, Nutzungs-
+und Testbefehle stehen in [linux/README.md](linux/README.md). GitHub Actions
+baut und prüft Linux-Pakete; Android-Unterordner enthalten weiterhin Platzhalter.
 
 ## Lizenz
 

@@ -6,7 +6,7 @@ Für lokale Agenten gilt zusätzlich `/home/Peedy/Projects/skills/SKILL.md`, sof
 vorhanden; relative Verweise darin werden von dessen Verzeichnis aus aufgelöst.
 Diese lokale Werkzeugkonfiguration ist keine Build-Voraussetzung für Mitwirkende.
 Die Produktspezifikation ist `description.md`. Explizite aktuelle Benutzeraufträge
-begrenzen den Umfang. Nach Phase 1 keine Folgephase ohne weiteren Auftrag beginnen.
+begrenzen den Umfang. Phase 2 ist beauftragt; keine weitere Phase ohne weiteren Auftrag beginnen.
 
 ## Projektregeln
 
@@ -37,5 +37,6 @@ git diff --check
 
 Mit einer virtuellen Umgebung entsprechend `.venv/bin/python` verwenden.
 Plattformspezifische Build-/Test-/Installationsanleitungen stehen unter
-`linux/README.md` und `android/README.md`. Native Anwendungen sind in Phase 1
-noch nicht buildbar; keine nicht ausgeführten Plattformtests als bestanden melden.
+`linux/README.md` und `android/README.md`. Der Linux-Workspace ist buildbar; ergänzend cargo fmt, clippy, cargo test und
+den isolierten D-Bus-Smoke-Test ausführen. Android ist noch nicht buildbar.
+Keine nicht ausgeführten Plattformtests als bestanden melden.

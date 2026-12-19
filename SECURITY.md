@@ -1,7 +1,11 @@
 # Sicherheit und Datenschutz
 
-VIKI befindet sich nach Phase 1 in der Spezifikationsphase. Es gibt noch keine
-installierbare Anwendung und keine verifizierte Laufzeitsicherheitsgarantie.
+VIKI 0.0.1 ist ein Linux-Entwicklungsrelease mit manueller Vorschau. Die native
+Sprachpipeline und Paketierung sind begonnen; automatische Texteingabe und
+Android sind noch nicht implementiert. Geräte-/Live-API-Nachweise fehlen noch.
+`vikictl preview` gibt Text nur auf ausdrücklichen Aufruf aus; Terminal-Scrollback
+und eigene Umleitungen liegen anschließend außerhalb des flüchtigen Dienstspeichers.
+Ohne Abruf verfällt eine Vorschau nach fünf Minuten.
 
 ## Verbindliche Grenzen
 

@@ -1,0 +1,16 @@
+[package]
+name = "vikid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+viki-core.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+uuid.workspace = true
+zbus.workspace = true
+zeroize.workspace = true
