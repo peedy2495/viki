@@ -3,6 +3,10 @@
 
 using Shortcuts = QList<QPair<QString, QVariantMap>>;
 
+inline Shortcuts recordingShortcut(const QString &description) {
+    return {{"record", {{"description", description}, {"preferred_trigger", "CTRL+space"}}}};
+}
+
 class Portal : public QObject {
     Q_OBJECT
     QDBusConnection bus = QDBusConnection::sessionBus();
@@ -81,8 +85,8 @@ class Portal : public QObject {
         const auto args = signal.arguments();
         const auto id = args[1].toString();
         if (args[0].value<QDBusObjectPath>().path() == session &&
-            (id == "dictate" || id == "toggle" || id == "cancel"))
-            emit action(id);
+            id == "record")
+            emit action("toggle");
     }
     void changed(const QDBusMessage &signal) {
         if (signal.signature() == "oa(sa{sv})" &&
@@ -93,8 +97,8 @@ class Portal : public QObject {
         QStringList labels;
         for (const auto &item : shortcuts) {
             const auto trigger = item.second.value("trigger_description").toString();
-            if (!trigger.isEmpty())
-                labels << item.first + " · " + trigger;
+            if (item.first == "record" && !trigger.isEmpty())
+                labels << trigger;
         }
         emit status(labels.isEmpty() ? "gui.unbound" : "gui.bound", labels.join("\n"));
     }

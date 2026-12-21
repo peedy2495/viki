@@ -1,13 +1,43 @@
 # Security and privacy
 
-VIKI 0.0.2 provides opt-in GTK 4 direct dictation and an independent manual
-preview. Direct mode trusts the local user session, the selected editor and its
-input context. An untrusted same-user process with session bus access is outside
-this boundary. No automatic output is available without a registered peer.
-A GTK commit receipt confirms dispatch, not acceptance by the application.
-Manual preview does not inspect unrelated applications. Terminal scrollback,
-copied text, clipboard managers and target documents may retain content.
-Unread previews expire after five minutes.
+Live capture requires deliberate activation. The running GUI owns the
+recording, audio transport, field checks and pending output. The CLI never
+auto-starts it. As with other session-bus clients, only use trusted local
+applications. The key stays in Secret Service and is looked up for each
+new stream. No transcript or key is returned by the control interface.
+Closing the bar cancels pending speech and destroys the WebSocket. Audio
+already sent cannot be recalled.
+
+## Experimental desktop live mode
+
+The GUI owns a deliberately started WebSocket capture. It watches
+AT-SPI focus events and checks the target before insertion. It keeps the session
+socket open across target changes but stops capture during validation,
+clears partial audio and ignores results from previous targets. The floating editor
+can transfer a draft only to its previously bound accessibility object.
+Recognized password roles always suspend recording. Some applications omit
+protected metadata, including custom PIN widgets and visibility-only masks.
+Do not dictate secrets or use untrusted applications. Warning duration never
+delays output. Spoken Clear can erase the full contents of a supported field.
+
+The optional uinput backend has broader authority than targeted insertion.
+If no focused field is reported, the ambiguous-field rule can allow printable
+keystrokes and explicitly spoken Enter or Shift+Enter commands into a verified
+active window. Applications can interpret these as submission or execution.
+Speech recognition can misidentify a command. No submission key is appended
+to ordinary speech or draft transfers. A window identity cannot detect
+an unreported same-window caret change or distinguish a hidden password field.
+With that rule set to warning only or disabled, audio may reach the cloud
+and characters may trigger application actions outside a text editor. Select
+Pause for ambiguous fields to avoid window-only capture. Known protected
+targets never fall back to a window. The optional GNOME extension runs inside
+Shell and exposes only a random focus generation, never a title or text.
+A focused object may lack editability metadata. The corresponding warning
+rule can be configured to pause instead. The keyboard cannot atomically bind
+a kernel key event to a window. A focus race,
+held modifiers, Caps Lock or a mismatched layout can redirect or alter input.
+Use targeted insertion when this is unacceptable. No device grant, privileged
+service, physical key monitoring or automatic submission is installed.
 
 ## Mandatory boundaries
 
@@ -37,9 +67,9 @@ Unread previews expire after five minutes.
 | Threat | Boundary | Evidence |
 | --- | --- | --- |
 | Keys in export/log | Protected storage, strict fields, local error codes | Export negative vectors exist; full native log checks remain open |
-| Output to another field | Session/target generation, pre-commit validation, cancellation | GTK focus-loss, away/back and hidden-field tests; wider device checks open |
+| Output to another field | Session/target generation, pre-commit validation, cancellation | Synthetic focus-loss, generation and password tests; wider device checks open |
 | Silent manual-input upload | Separate offline/voice paths, transport allowlist | Contract exists; network instrumentation remains open |
-| Uncontrolled cost | Explicit start, no automatic retry, limits | Loopback HTTP allowlist and redirect tests; live provider checks open |
+| Uncontrolled cost | Explicit start, no automatic retry, limits | Synthetic stream tests; live provider checks open |
 | Unauthorized input | Capability probes, minimal rights, no blind fallback | Contract exists; desktop tests remain open |
 | Malformed imported data | Strict schemas, reference checks, atomic import | Schemas/tooling exist; native import remains open |
 

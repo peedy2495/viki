@@ -1,6 +1,6 @@
 # VIKI architecture
 
-Status: Linux MVP 0.0.2. See [release scope](docs/releases/0.0.2.md) and
+Status: Linux MVP 0.0.3. See [release scope](docs/releases/0.0.3.md) and
 [changes](CHANGELOG.md).
 
 The product requirements in [description.md](description.md), including privacy
@@ -15,10 +15,8 @@ keeps the Android IME lifecycle independent of Linux session integration.
 
 | Area | Responsibility |
 | --- | --- |
-| linux/daemon | Session service, capture state, provider requests and output safeguards |
 | linux/cli | vikictl; all central controls without tray or global hotkeys |
-| linux/gui | Qt controls, tray, portal shortcuts, preview and key setup |
-| linux/input | Optional C GTK 4 input context, focus lifetime and Unicode commit |
+| linux/gui | Qt recording bar, settings, portal shortcuts, live dictation and key setup |
 | linux/backends | Independent native system adapters and shared Rust support |
 | linux/packaging, linux/tests | Packages and native integration tests |
 | android/app | Settings, permissions, Keystore and DataStore |
@@ -31,14 +29,14 @@ keeps the Android IME lifecycle independent of Linux session integration.
 
 ## Technology choices
 
-- Linux: Rust service, CLI and adapters. A separate Qt 6 Widgets GUI uses C++17;
-  the service has no GUI dependency. GUI/backend boundaries handle system colors,
-  scaling and portals. Rust 1.100.0 and Cargo.lock are pinned; the GTK module subclasses GtkIMContextSimple.
+- Linux: Qt 6 Widgets, C++17 and a Rust CLI with native diagnostics.
+  Rust 1.100.0 and Cargo.lock are pinned.
 - Android: Kotlin, InputMethodService/InputConnection, Compose for settings only,
   and a low-latency keyboard View. API 28 is the intended minimum. Keystore-backed
   secrets and DataStore for non-secret settings; no root/Accessibility dependency.
-- Exchange data: UTF-8 JSON with Draft 2020-12 schemas. Python 3.11+ is development
-  tooling only, never an application runtime dependency.
+- Exchange data: UTF-8 JSON with Draft 2020-12 schemas. Python 3.11+ is
+  development, packaging and desktop-build tooling only, never an application
+  runtime dependency.
 - Native provider adapters follow one specification. Transport details and model
   names do not belong in keyboard logic.
 - English is the repository/source language. Localized messages live in shared
@@ -51,31 +49,12 @@ API-28 device tests. No Android SDK compatibility is yet established. See
 
 ## Linux flow and processes
 
-1. A CLI/GUI/hotkey sends a semantic command.
-2. The service checks capture permission, configuration and input context.
-3. A recording creates a unique session bound to the target context.
-4. Audio stays transient; only explicitly permitted data from a deliberately
-   started recording may reach the selected provider.
-5. Normalize the response, optionally apply local replacements and offer preview.
-   Optional AI rewriting requires a separate opt-in.
-6. Recheck context binding and output capability immediately before insertion.
-   Never synthesize Enter to submit a message automatically.
-
-The direct GTK path is opt-in. An application started with GTK_IM_MODULE=viki
-registers a private socket on focus. Direct dictation checks this generation
-before capture, before transport and again before commit. Focus loss closes
-the socket and cancels pending work. Normal CLI and GUI recording is a separate
-manual preview path. Only explicit copy uses the clipboard.
-
-CLI and GUI use the user session bus, not an open TCP control port.
-Service: `io.github.peedy2495.Viki1`; path: `/io/github/peedy2495/Viki1`;
-interface: `io.github.peedy2495.Viki1.Control`. No root or blanket input-device
-read access. See [interface signatures](docs/interfaces.md).
-
-Select each backend by capabilities, not a single desktop name. Environment
-variables are hints; actual probes and permission state decide. Prefer reliable
-Unicode and minimal permissions. If safety cannot be established, do not insert
-automatically. Manual selection must honor the same boundaries.
+The Qt application owns the recording bar, settings, portal, live stream
+and output queue. It registers one non-activatable session bus name.
+The CLI resolves the unique owner before sending a control request.
+Doctor probes local capabilities independently. No process waits for new
+requests after the application exits. Optional login startup uses XDG
+autostart. Short-lived PipeWire and Secret Service helpers belong to the GUI.
 
 ## Android flow
 
@@ -92,27 +71,11 @@ suggestions, learning, logging and storage. Ordinary input works offline.
 
 ## Sessions and concurrency
 
-Target states: `idle`, `recording`, `transcribing`, `preview`, `committing`, `error`.
-At most one voice session per platform instance. Each session has a new sessionId;
-each future provider request envelope has a requestId. A private duplex socket identifies one focused input generation. Neither its
-identity nor the layout, application or field content reaches the provider.
-
-| Event | Before | After |
-| --- | --- | --- |
-| start | idle/error | recording, after permission checks |
-| stop/silence/limit | recording | transcribing if audio exists |
-| result | transcribing | preview or committing according to profile and context |
-| confirm | preview | committing, only with a valid target |
-| successful insertion | committing | idle |
-| cancel | recording/transcribing/preview | idle; invalidate tokens, release resources |
-| target change | recording/transcribing/preview | idle; cancel, never redirect output |
-| failure | active state | error; discard audio and output intent |
-
-Toggle starts in idle/error and stops in recording. It is busy in transcribing,
-preview or committing. Stop without recording and repeated Cancel are idempotent.
-Cancel cannot undo an already active atomic commit; report busy until it finishes.
-Invalidate tokens before stopping transport; discard late responses. Never resume
-audio/output intents after a crash. Current Start may discard an old unread preview.
+One live session can be connecting, recording, paused or finishing.
+Stop ends capture before draining outstanding transcript turns and keystrokes.
+Cancel and exit destroy pending work. Focus changes invalidate pending output for the old target.
+The idle state has no WebSocket or audio capture. A session is limited to ten
+minutes. See the [control contract](docs/interfaces.md).
 
 ## Versioning and security
 
@@ -127,15 +90,35 @@ See [data rules](docs/data-formats.md), [provider contract](shared/providers/SPE
 
 ## Current implementation
 
-The Rust service owns audio, provider transport, notifications and the
-single-use preview. The Qt window uses stable GetStatus responses and delegates
-commands to vikictl. Portal actions have a fixed allowlist. Settings import and
-profile rendering remain planned. See [wire protocol](docs/interfaces.md).
-Preview expires after five minutes. The GUI separately clears displayed text
-after five minutes, on close, or when another session begins.
+Portal actions and CLI requests share the same live control methods.
+Settings import and profile rendering remain planned.
+The live bar displays normalized energy from the existing 20 ms PCM frames.
+It clears its meter on pause or stop and opens no second capture device.
 
-CLI argument/help presentation lives in each binary's options module. Shared
+CLI argument/help presentation lives in the CLI options module. Shared
 locale lookup has no Clap or GUI dependency. Native diagnostics retain English
 keys/codes; the CLI translates their display. Shared schemas/catalogs own data;
 packaging copies them and includes the MIT notice without maintaining parallel
 translation files. See [localization](docs/localization.md).
+
+## Experimental live Linux session
+
+The desktop controller owns the editable draft, focus generation, visible
+capture state and settings. The Rust CLI controls this running application.
+The desktop client streams PCM from PipeWire directly to a fixed OpenAI
+WebSocket endpoint. It never forwards typed text, application contents or
+a draft to the transcription service. One WebSocket belongs to the dictation session.
+Switching targets resets local speech detection and clears uncommitted remote
+audio. Commit generations are consumed in order alongside completed turns.
+Stale completions cannot trigger commands or text insertion.
+
+The speech detector emits local turn boundaries. The transcript queue matches
+completed items with server commit IDs before dispatching a standalone command
+or text. A timed warning does not delay this queue. The target adapter uses
+AT-SPI role, state and caret metadata independently of the output method.
+Draft transfer and clearing require targeted editing support. The virtual
+keyboard queues preflighted printable text using the configured layout.
+An initial `Shell:` marker in a completed transcript selects CLI formatting
+without a second model call. Its payload is never dispatched as a voice action.
+Only explicit, standalone Enter and line-break commands can queue Return
+or Shift+Return. Every queued stroke rechecks the target generation.

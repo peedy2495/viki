@@ -12,14 +12,20 @@ class PackagePayloadTests(unittest.TestCase):
             work = Path(directory)
             binaries = work / 'bin'
             binaries.mkdir()
-            for name in ('vikid', 'vikictl', 'viki', 'libim-viki.so'):
+            for name in ('vikictl', 'viki'):
                 (binaries / name).write_bytes(b'synthetic executable placeholder')
             stage = work / 'stage'
             stage_payload(stage, binaries)
-            for required in ('usr/bin/viki', 'usr/lib64/gtk-4.0/4.0.0/immodules/libim-viki.so',
+            for required in ('usr/bin/viki', 'usr/bin/vikictl',
                              'usr/share/applications/io.github.peedy2495.Viki.desktop',
-                             'usr/share/icons/hicolor/scalable/apps/io.github.peedy2495.Viki.svg'):
+                             'usr/share/icons/hicolor/scalable/apps/io.github.peedy2495.Viki.svg',
+                             'usr/share/viki/gnome/viki-focus@peedy2495.github.io/metadata.json',
+                             'usr/share/viki/gnome/viki-focus@peedy2495.github.io/extension.js',
+                             ):
                 self.assertTrue((stage / required).is_file())
+            self.assertEqual({f.name for f in (stage / 'usr/bin').iterdir()}, {'viki', 'vikictl'})
+            self.assertFalse(list(stage.rglob('*.service')))
+            self.assertFalse((stage / 'usr/share/ibus').exists())
             shared_link = stage / 'usr/share/doc/viki/shared'
             self.assertTrue(shared_link.is_symlink())
             self.assertEqual((stage / 'usr/share/viki').resolve(), shared_link.resolve())

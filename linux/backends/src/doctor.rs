@@ -39,7 +39,7 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
     );
     result.insert("compositor".into(), "diag.unknown-compositor".into());
     result.insert("keyboard-layout".into(), "diag.unknown-layout".into());
-    result.insert("text-input".into(), "diag.no-text-input".into());
+    result.insert("text-input".into(), "diag.unverified".into());
     result.insert("shortcuts".into(), "diag.shortcuts".into());
     result.insert(
         "audio-command".into(),
@@ -123,7 +123,20 @@ pub async fn probe(connection: Option<&zbus::Connection>) -> HashMap<String, Str
         );
     }
     if std::path::Path::new("/dev/uinput").exists() {
-        result.insert("uinput".into(), "diag.uinput".into());
+        // Open and immediately close the node without creating a device or emitting input.
+        let writable = std::fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/uinput")
+            .is_ok();
+        result.insert(
+            "uinput".into(),
+            if writable {
+                "diag.uinput"
+            } else {
+                "diag.uinput-denied"
+            }
+            .into(),
+        );
     }
     let desktop = env::var("XDG_SESSION_DESKTOP")
         .unwrap_or_default()

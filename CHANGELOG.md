@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.0.3 – 2026-12-21
+
+- Suppress trailing dictation periods on recognized email and web addresses.
+
+- Keep the live connection across focus changes and suppress stale results.
+- Use the supplied silver VIKI logo, a single settings page with section
+  navigation and one portal recording toggle suggesting Ctrl+Space.
+
+- Consolidate capture and transcription in the live desktop application.
+  Remove vikid, systemd and D-Bus activation, classic preview, GTK input
+  module and IBus integration. Route the CLI directly to the running app
+  and add optional XDG login startup.
+
+- Limit spoken symbol conversion to CLI mode and support German, English,
+  French and Spanish aliases plus explicit shell mode controls.
+
+- Support a spoken Shell prefix through the existing live transcription prompt.
+
+- Keep CLI formatting active across turns and join spoken path separators.
+
+- Prompt for literal Linux CLI syntax and preserve shell punctuation in live dictation.
+
+- Separate case-insensitive Enter and Shift+Enter voice commands. Keep
+  previous custom line-break phrases on Shift+Enter.
+
+- Add a fixed live transcription hint for email and web addresses and a local
+  formatter for spoken address separators. Normalize spacing after commas
+  and sentence-ending periods in live output. Separate consecutive turns
+  and prompt for grammatical capitalization across pauses.
+
+- Show light gray audio bars and mark digital full-scale peaks in red.
+
+- Validate the GNOME focus generation separately from the AT-SPI field,
+  preventing repeated recording restarts in a stationary editor or terminal.
+  Ignore duplicate field notifications and stale focus-out events.
+- Replace the desktop tabs and tray with a movable live microphone bar and
+  system-themed settings. Show metered speech and paused states separately.
+  Keep diagnostics in the CLI.
+
+- Route printable virtual keyboard output through the ambiguous-field policy
+  when only the active window is known. Add an optional GNOME 51 focus bridge
+  and invalidate old window generations on application switches.
+
+- Accept focused custom editors for virtual keyboard output independently of
+  EditableText support. Add a bounded, opt-in field eligibility trace.
+
+- Advertise the key capabilities needed for udev keyboard classification.
+  Distinguish missing uinput write access, missing focus and unsupported edits.
+
+- Add experimental live OpenAI transcription, configurable field warnings,
+  an editable floating draft and optional XKB-based virtual keyboard output.
+  Restrict the transfer command to drafts and never submit messages.
+
 ## 0.0.2 – 2026-12-19
 
 - Add a native Qt 6 control window, tray, preview, manual copy, OpenAI key setup

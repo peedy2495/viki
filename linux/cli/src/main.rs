@@ -1,27 +1,36 @@
 mod options;
 use options::{Action, Options};
-use std::collections::BTreeMap;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use std::collections::{BTreeMap, HashMap};
 use viki_core::i18n::Locale;
-use viki_core::{BUS, INTERFACE, PATH};
+use viki_core::{BUS, PATH};
+
+// Resolve the existing owner first. No command may start a desktop process
+// or be redirected to a replacement instance during a restart.
+async fn desktop(connection: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> {
+    let bus = zbus::fdo::DBusProxy::new(connection).await?;
+    let owner = bus.get_name_owner(BUS.try_into()?).await?;
+    zbus::Proxy::new_owned(connection.clone(), owner, PATH, BUS).await
+}
 
 async fn run(options: Options, locale: Locale) -> Result<(), &'static str> {
-    let connection = zbus::Connection::session()
-        .await
-        .map_err(|_| "session-bus-unavailable")?;
+    let connection = zbus::Connection::session().await.ok();
     if matches!(options.command, Action::Doctor) {
-        let mut diagnostics: BTreeMap<_, _> = viki_core::doctor::probe(Some(&connection))
+        let mut diagnostics: BTreeMap<_, _> = viki_core::doctor::probe(connection.as_ref())
             .await
             .into_iter()
             .collect();
-        if let Ok(proxy) = zbus::Proxy::new(&connection, BUS, PATH, INTERFACE).await {
-            let remote: zbus::Result<std::collections::HashMap<String, String>> =
-                proxy.call("Doctor", &()).await;
+        diagnostics.insert("desktop".into(), "diag.desktop-closed".into());
+        if let Some(conn) = &connection
+            && let Ok(proxy) = desktop(conn).await
+        {
+            diagnostics.insert("desktop".into(), "diag.reachable".into());
+            let remote: zbus::Result<HashMap<String, String>> = proxy.call("Doctor", &()).await;
             if let Ok(remote) = remote {
-                diagnostics.extend(remote);
-                diagnostics.insert("daemon".into(), "diag.reachable".into());
-            } else {
-                diagnostics.insert("daemon".into(), "diag.daemon-unavailable".into());
+                for key in ["state", "api-config", "last-error", "text-input"] {
+                    if let Some(value) = remote.get(key) {
+                        diagnostics.insert(key.into(), value.clone());
+                    }
+                }
             }
         }
         for (key, value) in diagnostics {
@@ -33,97 +42,53 @@ async fn run(options: Options, locale: Locale) -> Result<(), &'static str> {
         }
         return Ok(());
     }
-    let proxy = zbus::Proxy::new(&connection, BUS, PATH, INTERFACE)
+    let connection = connection.ok_or("session-bus-unavailable")?;
+    let gui = desktop(&connection)
         .await
-        .map_err(|_| "daemon-unavailable")?;
-    match options.command {
-        Action::Start | Action::Toggle | Action::Dictate => {
-            let method = if matches!(options.command, Action::Dictate) {
-                "Dictate"
-            } else if matches!(options.command, Action::Start) {
-                "Start"
-            } else {
-                "Toggle"
-            };
-            let id: String = proxy.call(method, &()).await.map_err(bus_error)?;
-            println!("{}: {id}", locale.text("cli.session"));
-            eprintln!(
-                "{}",
-                locale.text(if method == "Dictate" {
-                    "cli.direct"
-                } else {
-                    "cli.controls"
-                })
-            );
-        }
-        Action::Stop | Action::Cancel => {
-            let method = if matches!(options.command, Action::Stop) {
-                "Stop"
-            } else {
-                "Cancel"
-            };
-            proxy
-                .call::<_, _, ()>(method, &())
-                .await
-                .map_err(bus_error)?;
-        }
+        .map_err(|_| "desktop-unavailable")?;
+    let action = match options.command {
         Action::Status => {
-            let (state, id): (String, String) =
-                proxy.call("GetStatus", &()).await.map_err(bus_error)?;
-            println!(
-                "{}: {}\n{}: {id}",
-                locale.text("cli.state"),
-                locale.state(&state),
-                locale.text("cli.session")
-            );
+            let state: String = gui
+                .call("Status", &())
+                .await
+                .map_err(|_| "desktop-unavailable")?;
+            println!("{}: {}", locale.text("cli.state"), locale.state(&state));
+            return Ok(());
         }
-        Action::Preview => {
-            let fd: zbus::zvariant::OwnedFd =
-                proxy.call("Preview", &()).await.map_err(bus_error)?;
-            let fd: std::os::fd::OwnedFd = fd.into();
-            let mut data = Vec::new();
-            tokio::fs::File::from_std(std::fs::File::from(fd))
-                .take(400001)
-                .read_to_end(&mut data)
+        Action::Show | Action::Quit => {
+            let method = if matches!(options.command, Action::Show) {
+                "Show"
+            } else {
+                "Quit"
+            };
+            return gui
+                .call(method, &())
                 .await
-                .map_err(|_| "preview-unavailable")?;
-            if data.len() > 400000 {
-                return Err("invalid-response");
-            }
-            let text = std::str::from_utf8(&data).map_err(|_| "invalid-response")?;
-            let display = viki_core::terminal_preview(text);
-            let mut stdout = tokio::io::stdout();
-            stdout
-                .write_all(display.as_bytes())
-                .await
-                .map_err(|_| "preview-unavailable")?;
-            stdout
-                .write_all(b"\n")
-                .await
-                .map_err(|_| "preview-unavailable")?;
-            stdout.flush().await.map_err(|_| "preview-unavailable")?;
+                .map_err(|_| "desktop-unavailable");
         }
+        Action::Start => "start",
+        Action::Toggle | Action::Dictate | Action::Live => "toggle",
+        Action::Stop => "stop",
+        Action::Cancel | Action::LiveCancel => "cancel",
         Action::Doctor => unreachable!(),
-    }
-    Ok(())
-}
-
-fn bus_error(error: zbus::Error) -> &'static str {
-    if let zbus::Error::MethodError(name, _, _) = error {
-        match name.as_str() {
-            "io.github.peedy2495.Viki1.Error.TargetChanged" => "no-target",
-            "io.github.peedy2495.Viki1.Error.Busy" => "busy",
-            "io.github.peedy2495.Viki1.Error.NotConfigured" => "not-configured",
-            "io.github.peedy2495.Viki1.Error.InvalidState" => "no-preview",
-            "io.github.peedy2495.Viki1.Error.NotAvailable" => "backend-unavailable",
-            _ => "daemon-unavailable",
-        }
-    } else {
-        "daemon-unavailable"
+    };
+    let result: String = gui
+        .call("Control", &(action,))
+        .await
+        .map_err(|_| "desktop-unavailable")?;
+    match result.as_str() {
+        "ok" => Ok(()),
+        "busy" => Err("busy"),
+        "idle" => Err("idle"),
+        "not-configured" => Err("not-configured"),
+        "no-target" => Err("no-target"),
+        "commands" => Err("commands"),
+        "keyboard" => Err("keyboard"),
+        _ => Err("live"),
     }
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     let locale = Locale::current();
     if let Err(code) = run(Options::localized(locale), locale).await {

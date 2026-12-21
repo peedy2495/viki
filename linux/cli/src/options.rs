@@ -13,9 +13,12 @@ pub enum Action {
     Start,
     Toggle,
     Dictate,
+    Live,
+    LiveCancel,
     Stop,
     Cancel,
-    Preview,
+    Show,
+    Quit,
     Status,
     Doctor,
 }
@@ -48,7 +51,17 @@ impl Options {
                     .help_heading(heading),
             );
         for name in [
-            "start", "toggle", "dictate", "stop", "cancel", "preview", "status", "doctor",
+            "start",
+            "toggle",
+            "dictate",
+            "live",
+            "live-cancel",
+            "stop",
+            "cancel",
+            "show",
+            "quit",
+            "status",
+            "doctor",
         ] {
             command = command.mut_subcommand(name, |subcommand| {
                 subcommand

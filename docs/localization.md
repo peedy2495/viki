@@ -15,11 +15,12 @@ Their metadata and keys stay English. Message namespaces distinguish CLI/help,
 notification, diagnostics, errors, states and profile names. English base profile
 names are data defaults; future UIs resolve profile.<id> without changing IDs.
 
-The Rust i18n module and Qt resources embed these files at build time. There is no runtime file
-lookup, external translation service or separate hand-maintained Linux catalog.
-Packaged JSON comes from the same source; editing an installed JSON file does
-not change an already compiled executable. Add a locale to the schema-valid
-catalog set, native selection and tests, then rebuild.
+The Rust i18n module and Qt resources embed these files at build time. There
+is no runtime file lookup, external translation service or separate
+hand-maintained Linux catalog. Packaged JSON comes from the same source; editing
+an installed JSON file does not change an already compiled executable. Add a
+locale to the schema-valid catalog set, native selection and tests, then
+rebuild.
 
 ## Linux locale selection
 
@@ -39,12 +40,10 @@ requires complete catalogs.
 ```sh
 VIKI_UI_LANGUAGE=de vikictl --help
 VIKI_UI_LANGUAGE=en vikictl doctor
-VIKI_UI_LANGUAGE=de vikid --demo
+VIKI_UI_LANGUAGE=de viki
 ```
 
-GUI, CLI and daemon select independently from their own startup environment. Configure
-the user service environment if desktop notifications need a different locale.
-This does not change `vikid --language`, keyboard layout or transcription content.
+The GUI and CLI select their own locale independently of keyboard layout and transcription.
 The portable uiLocale setting is specified but not yet imported by the native
 runtime. Current locale configuration is environmental, not an implemented GUI.
 

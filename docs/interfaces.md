@@ -1,7 +1,7 @@
 # Interface contract v1
 
 These contracts guide Rust/Kotlin adapters. The Linux MVP subset is recorded in
-[release notes](releases/0.0.2.md); not every backend is implemented. Async work
+[release notes](releases/0.0.3.md); not every backend is implemented. Async work
 requires a deadline and cancellation. Release resources on error, cancellation
 and process exit.
 
@@ -40,10 +40,9 @@ fallback must neither request higher permissions nor repeat a partial commit.
 | NotificationBackend | notify(code, actions); dismiss(id) | Redacted localized status only, no transcript or secrets |
 | SecretStorageBackend | put(providerId, secret); get(providerId) -> SecretHandle; delete(providerId) | Linux Secret Service; locked storage fails, never plaintext fallback; handle is not serializable |
 
-TextInputBackend receives a one-time output intent with TargetContext. Without
-reliable focus identity, offer preview only; an unchecked confirmation does not
-replace binding. Users may choose an explicitly enabled clipboard fallback for
-manual transfer. Never request blanket device reads for layout/focus detection.
+TextInputBackend receives a one-time output intent with TargetContext. Missing identity
+pauses live output. The virtual keyboard needs an eligible field or verified
+foreground window. Never request blanket device reads for layout detection.
 
 Current environment probes cover session type, desktop hints, Wayland/X11,
 D-Bus, portals, protocols, uinput, layout and audio. Doctor contains concrete,
@@ -51,54 +50,21 @@ redacted findings only.
 
 ## Linux D-Bus control
 
-Bus and object identifiers are in ARCHITECTURE.md.
+The running application owns `io.github.peedy2495.Viki.Desktop` on the user
+session bus and exports the same interface at `/Window`. No activation file
+is shipped. CLI clients address the resolved unique owner.
 
-| Method | Input/output | CLI |
-| --- | --- | --- |
-| BindInput | (b restricted, s layout) -> (h descriptor) | GTK 4 module only |
-| Dictate | () -> (s sessionId), direct start or stop | vikictl dictate |
-| Start | () -> (s sessionId) | vikictl start |
-| Toggle | () -> (s sessionId), started/stopped session | vikictl toggle |
-| Stop | () -> () | vikictl stop |
-| Cancel | () -> () | vikictl cancel |
-| Preview | () -> (h descriptor), single-use private UTF-8 stream | vikictl preview |
-| GetStatus | () -> (s state, s sessionId), empty ID without session | vikictl status |
-| Doctor | () -> (a{ss} diagnostics) | vikictl doctor |
+| Method | Contract |
+| --- | --- |
+| `Control(s action) → s` | start, toggle, stop or cancel. Returns ok or a stable error code |
+| `Status() → s` | idle, paused, connecting, recording or finishing |
+| `Doctor() → a{ss}` | state, api-config, text-input and optional last-error. No credentials or content |
+| `Show()` | Present settings |
+| `Quit()` | Cancel capture, discard pending output and exit |
+| `LiveDictation(b cancel) → b` | Compatibility method for toggle or cancel |
 
-Signal: `StateChanged(s state, s sessionId)`. Error names use
-`io.github.peedy2495.Viki1.Error.<Code>`, e.g. Busy, PermissionDenied or
-NotConfigured. Repeated Start while active is busy. D-Bus message bodies never
-contain audio, keys or transcript text. Native settings UI and protected
-storage handle configuration/keys, not secret-bearing shell arguments.
-
-Ordinary CLI/diagnostics do not disclose content. Explicit `vikictl preview` is
-an exception: it reads the private descriptor once and neutralizes terminal
-controls before displaying text. D-Bus contains only the descriptor. Start may
-discard an old preview; Stop/Cancel remain idempotent.
-
-Protocol keys, state identifiers and error codes stay English and stable.
-Current Doctor values use message IDs such as `diag.no-text-input` for guidance;
-CLI presentation resolves those IDs in the user's locale. D-Bus clients should
-not parse translated CLI text. Localization never changes transcript bytes.
-
-### Linux direct input
-
-BindInput replaces the current focus generation. The descriptor carries a
-private Unix stream. Each frame has a four-byte unsigned big-endian byte count,
-then UTF-8 data (up to 400000 bytes). Zero length requests a focus/privacy
-check. The module replies with one byte of value 1 for a positive check or
-after emitting the GTK commit signal. This acknowledges dispatch only. A
-widget may still filter or truncate input. Any other response, disconnect or
-two-second timeout invalidates the generation. Never retry a missing receipt.
-
-Dictate needs a live unrestricted peer. Focus out, client replacement, a
-watched layout change or sensitivity change invalidates the peer. The module
-never reads text, key streams or selection content for VIKI. Single-line
-Unicode bypasses key mapping. Control characters, line separators and empty
-results fall back to preview. The module checks focus and visibility again
-synchronously before emitting commit. No simulated keys or submission.
-Ordinary Start and Toggle remain preview commands. Recording mode is set at
-start and never upgraded by a stop command.
+A successful control reply acknowledges the action only. Provider completion
+is asynchronous. No transcript retrieval or classic recording method exists.
 
 ## Android adapters
 
@@ -125,3 +91,10 @@ platform secret handles. Users configure credentials separately after import.
 TranscriptionProvider.capabilities, transcribe(request, AudioBuffer, cancellation)
 and cancel(requestId) follow the [provider contract](../shared/providers/SPEC.md).
 Post-processing needs a separate future interface; no rewriting provider is enabled.
+
+### GNOME focus bridge
+
+The optional GNOME Shell bridge implements `io.github.peedy2495.Viki.Focus.Current`
+at `/io/github/peedy2495/Viki/Focus` on `org.gnome.Shell`. Its string result is
+an ephemeral generation UUID or empty when no output is allowed. A lost
+bridge invalidates an existing binding. The client never logs the identifier.

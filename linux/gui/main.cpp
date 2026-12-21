@@ -1,113 +1,126 @@
 #include <QtWidgets>
 #include "portal.h"
 
-static QByteArray readFile(const QString &path) {
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? file.read(65537) : QByteArray();
-}
+#include "live.h"
+#include "recorderbar.h"
 
-static QString language() {
-    for (const auto key : {"VIKI_UI_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
-        const auto value = qEnvironmentVariable(key).trimmed();
-        if (!value.isEmpty())
-            return value.section(QRegularExpression("[-_.@]"), 0, 0).toLower() == "de" ? "de"
-                                                                                       : "en";
-    }
-    return "en";
-}
-
-static QString message(const QString &key) {
-    static const auto english = QJsonDocument::fromJson(readFile(":/en"))["messages"].toObject();
-    static const auto selected =
-        QJsonDocument::fromJson(readFile(":/" + language()))["messages"].toObject();
-    auto text = selected.value(key).toString();
-    return text.trimmed().isEmpty() ? english.value(key).toString() : text;
-}
-
-static QLabel *label(const QString &text) {
-    auto result = new QLabel(text);
-    result->setTextFormat(Qt::PlainText);
-    result->setWordWrap(true);
-    return result;
-}
+using Diagnostics = QMap<QString, QString>;
 
 class Window final : public QWidget {
     Q_OBJECT
   public slots:
+    Q_SCRIPTABLE QString Status() const {
+        if (!live.active())
+            return "idle";
+        return live.finishing() ? QStringLiteral("finishing") : phase;
+    }
+    Q_SCRIPTABLE Diagnostics Doctor() const {
+        Diagnostics data{{"state", Status()},
+                         {"api-config", live.configuredLimit() ? "diag.provider-configured" : "not-configured"},
+                         {"text-input", live.virtualKeyboard() ? "diag.keyboard" : "diag.editable"}};
+        if (!live.errorCode().isEmpty())
+            data.insert("last-error", live.errorCode());
+        return data;
+    }
+    Q_SCRIPTABLE QString Control(const QString &action) {
+        if (action == "cancel") {
+            if (!live.active())
+                return "idle";
+            live.cancel();
+            return "ok";
+        }
+        if (live.finishing())
+            return "busy";
+        if (action == "stop" || (action == "toggle" && live.active())) {
+            if (!live.active())
+                return "idle";
+            live.stop();
+            return "ok";
+        }
+        if (action != "start" && action != "toggle")
+            return "invalid-arguments";
+        if (live.active())
+            return "busy";
+        live.toggle();
+        return live.active() ? QStringLiteral("ok") : live.errorCode();
+    }
+    Q_SCRIPTABLE bool LiveDictation(bool cancel) {
+        return Control(cancel ? "cancel" : "toggle") == "ok";
+    }
+    Q_SCRIPTABLE void Quit() {
+        live.cancel();
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+    }
     Q_SCRIPTABLE void Show() {
         showNormal();
         raise();
         activateWindow();
     }
 
+  private slots:
+    void appearance(QString group, QString key, QDBusVariant value) {
+        if (group != "org.freedesktop.appearance" || key != "color-scheme")
+            return;
+        const auto scheme = value.variant().toUInt();
+        QPalette colors = native;
+        if (scheme == 1 && native.window().color().lightness() > 127) {
+            for (auto role : {QPalette::Window, QPalette::AlternateBase, QPalette::ToolTipBase})
+                colors.setColor(role, QColor("#262629"));
+            colors.setColor(QPalette::Base, QColor("#1c1c1f"));
+            colors.setColor(QPalette::Button, QColor("#38383c"));
+            colors.setColor(QPalette::Highlight, QColor("#2767aa"));
+            for (auto role : {QPalette::Text, QPalette::WindowText, QPalette::ButtonText,
+                              QPalette::ToolTipText, QPalette::HighlightedText}) {
+                colors.setColor(role, QColor("#fafafa"));
+                colors.setColor(QPalette::Disabled, role, QColor("#aaaaae"));
+            }
+            colors.setColor(QPalette::PlaceholderText, QColor("#b3b3b8"));
+        } else if (scheme == 2 && native.window().color().lightness() <= 127)
+            colors = QPalette(QColor("#efefef"));
+        QApplication::setPalette(colors);
+        page->theme(colors);
+    }
+
   private:
+    const QPalette native = QApplication::palette();
+    Dictation::Live live{this};
+    RecorderBar bar;
     Portal portal{this};
-    QSystemTrayIcon tray{QApplication::windowIcon(), this};
-    QMenu menu;
-    QProcess command, store, diagnosticsProcess;
+    QString phase = "paused";
+    QProcess store;
     QTimer storeTimeout;
     QSettings preferences{"VIKI", "Desktop"};
-    QLabel *state = label(message("gui.wait"));
+    SettingsPage *page = new SettingsPage;
     QLabel *feedback = label({});
     QLabel *bindings = label(message("gui.shortcut-help"));
-    QPlainTextEdit *preview = new QPlainTextEdit;
-    QPlainTextEdit *doctor = new QPlainTextEdit;
-    QPushButton *record, *cancel, *read, *copy;
-    QTimer expiry, poll;
-    QString phase, session;
-    bool pending = false;
-    bool quitting = false;
 
-    void clearText() {
-        expiry.stop();
-        preview->clear();
-        copy->setEnabled(false);
-    }
-    void refresh() {
-        if (pending)
-            return;
-        pending = true;
-        auto call = QDBusMessage::createMethodCall(
-            "io.github.peedy2495.Viki1", "/io/github/peedy2495/Viki1",
-            "io.github.peedy2495.Viki1.Control", "GetStatus");
-        auto watcher =
-            new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 3000), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](auto *w) {
-            QDBusPendingReply<QString, QString> reply = *w;
-            pending = false;
+    void followDesktop() {
+        auto bus = QDBusConnection::sessionBus();
+        const QString service = "org.freedesktop.portal.Desktop";
+        const QString path = "/org/freedesktop/portal/desktop";
+        const QString iface = "org.freedesktop.portal.Settings";
+        bus.connect(service, path, iface, "SettingChanged", this,
+                    SLOT(appearance(QString, QString, QDBusVariant)));
+        auto call = QDBusMessage::createMethodCall(service, path, iface, "Read");
+        call << "org.freedesktop.appearance" << "color-scheme";
+        auto pending = new QDBusPendingCallWatcher(bus.asyncCall(call, 3000), this);
+        connect(pending, &QDBusPendingCallWatcher::finished, this, [this](auto *w) {
+            QDBusPendingReply<QDBusVariant> reply = *w;
             w->deleteLater();
-            phase = reply.isError() ? QString() : reply.argumentAt<0>();
-            const auto id = reply.isError() ? QString() : reply.argumentAt<1>();
-            if (!id.isEmpty() && session != id)
-                clearText();
-            session = id;
-            state->setText(
-                message(phase.isEmpty() ? "error.daemon-unavailable" : "state." + phase));
-            tray.setToolTip("VIKI · " + state->text());
-            record->setText(message(phase == "recording" ? "gui.stop" : "gui.record"));
-            record->setEnabled(phase == "recording" || phase == "idle" || phase == "error");
-            cancel->setEnabled(!phase.isEmpty() && phase != "idle" && phase != "committing");
-            read->setEnabled(phase == "preview");
+            if (reply.isError())
+                return;
+            auto value = reply.value();
+            if (value.variant().canConvert<QDBusVariant>())
+                value = value.variant().value<QDBusVariant>();
+            appearance("org.freedesktop.appearance", "color-scheme", value);
         });
     }
+
     void run(const QString &action) {
         feedback->clear();
-        if (action == "cancel")
-            clearText();
-        const auto cli = QCoreApplication::applicationDirPath() + "/vikictl";
-        if (action == "doctor") {
-            if (diagnosticsProcess.state() == QProcess::NotRunning)
-                diagnosticsProcess.start(cli, {action});
-            return;
-        }
-        if (command.state() != QProcess::NotRunning) {
-            if (action == "cancel" || action == "stop")
-                QProcess::startDetached(cli, {action}, "/");
-            else
-                feedback->setText(message("error.busy"));
-            return;
-        }
-        command.start(cli, {action});
+        const auto result = Control(action);
+        if (result != "ok")
+            feedback->setText(message("error." + result));
     }
     void setup() {
         const auto path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
@@ -164,178 +177,146 @@ class Window final : public QWidget {
         store.closeWriteChannel();
         storeTimeout.start(30000);
     }
-    void closeEvent(QCloseEvent *event) override {
-        clearText();
-        if (tray.isVisible() && QSystemTrayIcon::isSystemTrayAvailable() && !quitting) {
-            event->ignore();
-            hide();
-        } else
-            QWidget::closeEvent(event);
-    }
 
   public:
     Window() {
         storeTimeout.setSingleShot(true);
         connect(&storeTimeout, &QTimer::timeout, &store, &QProcess::kill);
-        setWindowTitle("VIKI");
-        resize(560, 480);
+        followDesktop();
+        setWindowTitle("VIKI · " + message("gui.settings"));
+        connect(bar.settings, &QToolButton::clicked, this, &Window::Show);
+        connect(bar.quit, &QToolButton::clicked, this, &Window::Quit);
+        connect(bar.mic, &QToolButton::clicked, this, [this] {
+            bar.mic->setChecked(live.active());
+            run("toggle");
+        });
+        connect(&live, &Dictation::Live::barStatus, this, [this](const QString &key) {
+            phase = key.isEmpty() ? "recording" : key == "gui.wait" ? "connecting" : "paused";
+        });
+        connect(&live, &Dictation::Live::activeChanged, &bar, &RecorderBar::setActive);
+        connect(&live, &Dictation::Live::barStatus, &bar, &RecorderBar::setStatus);
+        connect(&live, &Dictation::Live::audioLevel, &bar, &RecorderBar::sample);
+        bar.show();
+        resize(790, 740);
         auto root = new QVBoxLayout(this);
-        root->setContentsMargins(22, 20, 22, 18);
-        root->setSpacing(14);
-        auto top = new QHBoxLayout;
-        auto logo = label({});
-        logo->setPixmap(windowIcon().pixmap(46, 46));
-        top->addWidget(logo);
-        auto title = label("VIKI");
-        auto font = title->font();
-        font.setPointSize(19);
-        font.setBold(true);
-        title->setFont(font);
-        top->addWidget(title, 1);
-        top->addWidget(state);
-        root->addLayout(top);
-        auto tabs = new QTabWidget;
-        root->addWidget(tabs);
-        auto page = [tabs](QString key) {
-            auto widget = new QWidget;
-            tabs->addTab(widget, message(key));
-            auto layout = new QVBoxLayout(widget);
-            layout->setContentsMargins(16, 16, 16, 16);
-            layout->setSpacing(12);
-            return layout;
-        };
-        auto home = page("gui.dictation");
-        home->addWidget(label(message("gui.info")));
-        auto line = new QHBoxLayout;
-        record = new QPushButton(message("gui.record"));
-        cancel = new QPushButton(message("gui.cancel"));
-        read = new QPushButton(message("gui.read"));
-        for (auto button : {record, cancel, read}) {
-            button->setEnabled(false);
-            button->setMinimumHeight(36);
-            line->addWidget(button);
-        }
-        home->addLayout(line);
-        preview->setReadOnly(true);
-        preview->setPlaceholderText(message("gui.placeholder"));
-        home->addWidget(preview);
-        auto footer = new QHBoxLayout;
-        copy = new QPushButton(message("gui.copy"));
-        copy->setEnabled(false);
-        auto clear = new QPushButton(message("gui.clear"));
-        footer->addStretch();
-        footer->addWidget(clear);
-        footer->addWidget(copy);
-        home->addLayout(footer);
-        connect(record, &QPushButton::clicked, this,
-                [this] { run(phase == "recording" ? "stop" : "start"); });
-        connect(cancel, &QPushButton::clicked, this, [this] { run("cancel"); });
-        connect(read, &QPushButton::clicked, this, [this] { run("preview"); });
-        connect(copy, &QPushButton::clicked, this,
-                [this] { QApplication::clipboard()->setText(preview->toPlainText()); });
-        connect(clear, &QPushButton::clicked, this, &Window::clearText);
-        expiry.setSingleShot(true);
-        connect(&expiry, &QTimer::timeout, this, &Window::clearText);
-        auto settings = page("gui.settings");
-        settings->addWidget(label(message("gui.direct")));
+        root->setContentsMargins(0, 0, 0, 0);
+        root->addWidget(page);
+        page->footer->addWidget(feedback, 1);
+        auto settings = page->section("gui.record");
+        settings->addRow(label(message("gui.direct")));
+        connect(&live, &Dictation::Live::feedback, feedback, &QLabel::setText);
+        auto providerButton = new QPushButton(message("gui.provider"));
+        connect(&live, &Dictation::Live::activeChanged, providerButton, &QWidget::setDisabled);
+        settings->addRow(providerButton);
         auto shortcuts = new QPushButton(message("gui.shortcuts"));
-        settings->addWidget(shortcuts);
-        settings->addWidget(bindings);
-        auto restore = new QCheckBox(message("gui.restore"));
+        settings->addRow(shortcuts);
+        settings->addRow(bindings);
+        auto restore = new SettingSwitch(message("gui.restore"));
         restore->setChecked(preferences.value("portal/restore", false).toBool());
-        settings->addWidget(restore);
+        settings->addRow(restore);
         connect(restore, &QCheckBox::toggled, this,
                 [this](bool on) { preferences.setValue("portal/restore", on); });
-        settings->addStretch();
-        auto provider = new QPushButton(message("gui.provider"));
-        settings->addWidget(provider);
-        connect(provider, &QPushButton::clicked, this, &Window::setup);
+        auto login = new SettingSwitch(message("gui.autostart"));
+        const auto directory = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                               + "/autostart";
+        const auto entry = directory + "/io.github.peedy2495.Viki.desktop";
+        login->setChecked(QFileInfo::exists(entry));
+        settings->addRow(login);
+        connect(login, &QCheckBox::clicked, this, [this, login, directory, entry](bool checked) {
+            const bool ok = checked ? QDir().mkpath(directory) && QFile::copy(":/desktop", entry)
+                                    : QFile::remove(entry);
+            if (!ok) {
+                login->setChecked(QFileInfo::exists(entry));
+                feedback->setText(message("gui.autostart-error"));
+            }
+        });
+
+        connect(providerButton, &QPushButton::clicked, this, &Window::setup);
         connect(shortcuts, &QPushButton::clicked, this, [this] {
-            Shortcuts actions;
-            for (const QString id : {"dictate", "toggle", "cancel"})
-                actions.append({id, {{"description", message("help." + id)}}});
-            portal.configure(actions);
+            portal.configure(recordingShortcut(message("gui.record")));
         });
         connect(&portal, &Portal::status, this, [this](QString key, QString details) {
-            bindings->setText(message(key) + "\n" + details);
+            bindings->setText(details.isEmpty() ? message(key) : message(key) + " · " + details);
         });
         if (restore->isChecked() && !qApp->arguments().contains("--smoke-test"))
             QTimer::singleShot(0, shortcuts, &QPushButton::click);
         connect(&portal, &Portal::action, this, &Window::run);
-        auto diagnostics = page("gui.diagnostics");
-        doctor->setReadOnly(true);
-        diagnostics->addWidget(doctor);
-        auto probe = new QPushButton(message("gui.probe"));
-        diagnostics->addWidget(probe);
-        connect(probe, &QPushButton::clicked, this, [this] { run("doctor"); });
-        root->addWidget(feedback);
-        connect(&diagnosticsProcess, &QProcess::finished, this,
-                [this](int code, QProcess::ExitStatus exit) {
-                    doctor->setPlainText(
-                        code || exit != QProcess::NormalExit
-                            ? message("error.backend-unavailable")
-                            : QString::fromUtf8(diagnosticsProcess.readAllStandardOutput()));
-                });
-        connect(&command, &QProcess::errorOccurred, this,
-                [this] { feedback->setText(message("error.backend-unavailable")); });
-        connect(&command, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
-            const auto action = command.arguments().value(0);
-            const auto data = QString::fromUtf8(command.readAllStandardOutput());
-            const auto error = QString::fromUtf8(command.readAllStandardError()).trimmed();
-            if (code || exit != QProcess::NormalExit) {
-                feedback->setText(error.isEmpty() ? message("error.backend-unavailable") : error);
-                if (!isVisible())
-                    tray.showMessage("VIKI", feedback->text());
-            } else if (action == "preview" && isVisible()) {
-                preview->setPlainText(data.chopped(1));
-                copy->setEnabled(!preview->toPlainText().isEmpty());
-                expiry.start(300000);
-            }
-            refresh();
-        });
-        if (QSystemTrayIcon::isSystemTrayAvailable()) {
-            menu.addAction(message("gui.show"), this, [this] {
-                showNormal();
-                raise();
-                activateWindow();
-            });
-            menu.addAction(message("help.toggle"), this, [this] { run("toggle"); });
-            menu.addAction(message("gui.cancel"), this, [this] { run("cancel"); });
-            menu.addAction(message("gui.quit"), this, [this] {
-                quitting = true;
-                close();
-                qApp->quit();
-            });
-            tray.setContextMenu(&menu);
-            connect(&tray, &QSystemTrayIcon::activated, this, [this](auto reason) {
-                if (reason == QSystemTrayIcon::Trigger)
-                    showNormal();
-            });
-            tray.show();
+        live.settings(page);
+        page->theme(native);
+    }
+    bool smokeTest() {
+        if (!bar.isVisible() || isVisible() || windowIcon().isNull() || Status() != "idle")
+            return false;
+        bar.settings->click();
+        if (!isVisible() || findChild<QTabWidget *>() || findChild<QPlainTextEdit *>())
+            return false;
+        auto scroll = page->findChild<QScrollArea *>();
+        auto links = page->findChildren<QToolButton *>();
+        if (!scroll || links.size() != 4 || page->findChildren<QComboBox *>().size() != 4)
+            return false;
+        links.last()->click();
+        if (!scroll->verticalScrollBar()->value())
+            return false;
+        links.first()->click();
+        if (scroll->verticalScrollBar()->value())
+            return false;
+        for (unsigned scheme : {1u, 2u}) {
+            appearance("org.freedesktop.appearance", "color-scheme", QDBusVariant(scheme));
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::ApplicationPaletteChange);
+            if ((palette().window().color().lightness() < 128) != (scheme == 1))
+                return false;
         }
-        connect(&poll, &QTimer::timeout, this, &Window::refresh);
-        poll.start(1000);
-        refresh();
+        close();
+        bar.setActive(true);
+        bar.sample(0, false);
+        bar.sample(.6f, false);
+        bar.sample(1.f, false);
+        bar.sample(.4f, true);
+        bar.sample(.8f, false);
+        auto active = bar.grab().toImage();
+        const auto scale = active.devicePixelRatio();
+        int x = 54 + 3 + 25 * 6;
+        for (const auto expected : {"#d8d8d8", "#d8d8d8", "#d8d8d8", "#ef4444", "#d8d8d8"}) {
+            const auto color = active.pixelColor(qRound(x * scale), qRound(27 * scale));
+            const QColor target(expected);
+            if (qAbs(color.red() - target.red()) > 1 || qAbs(color.green() - target.green()) > 1 ||
+                qAbs(color.blue() - target.blue()) > 1)
+                return false;
+            x += 6;
+        }
+        bar.setStatus("gui.live-paused");
+        const auto paused = bar.grab().toImage();
+        bar.sample(1, true);
+        if (paused != bar.grab().toImage() || paused == active)
+            return false;
+        bar.setActive(false);
+        return !isVisible() && bar.isVisible() && active != bar.grab().toImage();
     }
 };
 
 int main(int argc, char **argv) {
+    // GNOME does not expose a keep-above request to Wayland toplevels.
+    // Use XWayland for the non-activating bar when the session provides it.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") &&
+        qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains("GNOME", Qt::CaseInsensitive) &&
+        !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && !qEnvironmentVariableIsEmpty("DISPLAY"))
+        qputenv("QT_QPA_PLATFORM", "xcb");
     QApplication app(argc, argv);
+    app.setQuitOnLastWindowClosed(false);
     app.setDesktopFileName("io.github.peedy2495.Viki");
-    app.setWindowIcon(QIcon(":/icon.svg"));
+    app.setWindowIcon(QIcon(":/icon.png"));
     const auto guiBus = QStringLiteral("io.github.peedy2495.Viki.Desktop");
     auto bus = QDBusConnection::sessionBus();
     if (bus.isConnected() && !bus.registerService(guiBus)) {
         bus.send(QDBusMessage::createMethodCall(guiBus, "/Window", guiBus, "Show"));
         return 0;
     }
+    qDBusRegisterMetaType<Diagnostics>();
     Window window;
     bus.registerObject("/Window", guiBus, &window, QDBusConnection::ExportScriptableSlots);
-    window.show();
+
     if (app.arguments().contains("--smoke-test")) {
-        QTimer::singleShot(1000, &app, [&] {
-            app.exit(window.windowIcon().isNull() || message("gui.record").isEmpty() ? 1 : 0);
-        });
+        QTimer::singleShot(1000, &app, [&] { app.exit(window.smokeTest() ? 0 : 1); });
     }
     return app.exec();
 }

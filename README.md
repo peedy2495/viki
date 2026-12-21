@@ -12,19 +12,20 @@ The authoritative requirements and development phases are in
 Phase 1 is complete: monorepository, architecture, interfaces, versioned data
 formats, provider specification and test strategy with offline contract checks.
 
-Phase 2 delivers the **0.0.2 Linux MVP**. Launch `viki` for Qt desktop controls,
-explicit preview and shortcut setup. Bind `vikictl dictate` for direct input
-in compatible GTK 4 editors using `GTK_IM_MODULE=viki`. Other applications use
-preview and optional manual copy. See the [Linux guide](linux/README.md).
+Phase 2 now runs live Linux dictation in one desktop application. Start
+`viki`, focus your editor and use the microphone or `vikictl toggle`.
+The gear opens settings. The CLI controls only the running application.
+Closing the bar ends the session. No VIKI background service is required.
+See the [Linux guide](linux/README.md) for upgrades and limitations.
 
 Android and subsequent expansion phases have not started.
 
 [Downloads](https://github.com/peedy2495/viki/releases) include DEB, RPM, a source
 archive and SHA-256/SHA-512 checksums. See the
-[0.0.2 scope and limitations](docs/releases/0.0.2.md).
+[0.0.3 scope and limitations](docs/releases/0.0.3.md).
 
 1. Foundations – complete
-2. Linux MVP – implemented for a limited GTK 4 target, wider testing open
+2. Linux MVP – live desktop build, wider testing open
 3. Android MVP – planned
 4. Expansion – planned
 5. Publication – planned, with initial Linux packaging brought forward
@@ -42,8 +43,9 @@ Further phases require a separate request. See [ROADMAP.md](ROADMAP.md) and
 
 ## Validate the foundations
 
-Python 3.11 or later is required for development checks only. Install dependencies
-once; subsequent contract checks need no network, credentials or provider call.
+Python 3.11 or later is required for development checks and packaging. It is not a runtime dependency
+of the applications. Install dependencies once; subsequent contract checks
+need no network, credentials or provider call.
 
 ```sh
 python3 -m venv .venv
@@ -52,10 +54,9 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-JSON schemas and catalogs have positive/negative synthetic examples. Python is
-not a runtime dependency of the applications. Native build, usage and test
-commands are in [linux/README.md](linux/README.md). GitHub Actions builds and tests
-Linux packages; Android directories remain placeholders.
+JSON schemas and catalogs have positive/negative synthetic examples. Native
+build, usage and test commands are in [linux/README.md](linux/README.md). GitHub
+Actions builds and tests Linux packages; Android directories remain placeholders.
 
 ## Project language
 

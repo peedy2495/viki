@@ -1,6 +1,8 @@
 <RCC><qresource prefix="/">
  <file alias="en">../../shared/locales/en.json</file>
  <file alias="de">../../shared/locales/de.json</file>
- <file alias="icon.svg">io.github.peedy2495.Viki.svg</file>
+ <file alias="desktop">io.github.peedy2495.Viki.desktop</file>
+ <file>icon.png</file>
  <file alias="openai">../../shared/providers/openai.example.json</file>
+ <file alias="tlds">tlds-alpha-by-domain.txt</file>
 </qresource></RCC>

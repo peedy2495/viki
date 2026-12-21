@@ -1,211 +1,254 @@
-# VIKI for Linux
+# VIKI on Linux
 
-The [0.0.2 Linux MVP](../docs/releases/0.0.2.md) includes Qt 6 desktop controls,
-a Rust service and CLI, and opt-in GTK 4 text input. See the [MIT license](../LICENSE).
+The current development build runs one Qt desktop application. The Rust CLI
+controls that instance over the session bus. There is no background daemon,
+systemd unit, D-Bus activation file, GTK input module or IBus engine.
 
 ## Build
 
-Use Rust 1.100.0 from rust-toolchain.toml, a C compiler and linker. Cargo.lock
-pins Rust dependencies. Python is needed for development tests and packaging,
-not application use. Add Cargo to PATH. For desktop builds install a C/C++17
-toolchain, make, pkg-config, Qt 6 development tools (qmake6) and GTK 4 headers.
-Ubuntu packages include build-essential, qt6-base-dev and libgtk-4-dev.
+Use the pinned Rust toolchain, a C++17 compiler, make, pkg-config, qmake6,
+Qt 6 Widgets, D-Bus, WebSockets, AT-SPI and xkbcommon development packages.
+On Ubuntu install build-essential, qt6-base-dev, qt6-websockets-dev,
+libatspi2.0-dev and libxkbcommon-dev. Python 3.11+ is for tests and packaging.
 
 ```sh
 cargo build --workspace --release --locked
 sh scripts/build-desktop.sh
-./target/release/vikid --version
 ./target/release/vikictl --version
 ```
 
-Source archives include tracked release sources. Cargo downloads locked crates
-on the first build; there is no vendored offline crate bundle yet.
-
 ## Installation
 
-Download release files and SHA256SUMS/SHA512SUMS from GitHub and verify them.
-DEB targets x86_64/glibc 2.39+ (Ubuntu 24.04+); RPM installation is tested on
-Fedora 45. Packages do not modify input groups/udev rules or automatically enable
-VIKI. No VIKI process starts during installation.
+Verify the release checksums before installing the matching DEB or RPM.
+To upgrade from the classic build, finish any recording, close the old
+application and stop its user service before updating the package.
+Remove old per-app GTK_IM_MODULE=viki overrides and switch away from the
+old VIKI IBus source if configured. The new packages do not modify desktop
+input settings or device permissions.
 
 ```sh
-# Ubuntu/Debian with compatible glibc
-sudo apt install ./viki_0.0.2_amd64.deb
-# Fedora
-sudo dnf install ./viki-0.0.2-1.x86_64.rpm
-```
-
-Package dependencies supply PipeWire/Secret Service tools. Real capture also
-requires the user session bus, running PipeWire and desktop notifications. Status
-notifications contain no transcript or key; recording fails if the notification
-service is unreachable.
-
-### Upgrade and use
-
-Finish any active recording. After an upgrade restart the service and reopen the
-GUI and editors. The provider file and existing keyring entry remain in place.
-
-```sh
+systemctl --user disable --now viki.service  # old installations only
+# Install the appropriate package using apt or dnf, then refresh user units.
 systemctl --user daemon-reload
-systemctl --user restart viki.service
 viki
 ```
 
-Open VIKI from the application menu or terminal. Record, stop and choose **Show
-preview**. Copy is manual. Closing the window clears the view, as does a
-five-minute timer. Clipboard history and terminal scrollback are outside VIKI's
-control. Where a tray is available, closing hides the window. Quit from the tray.
+The OpenAI key stays in Secret Service. The existing provider configuration
+at `$XDG_CONFIG_HOME/viki/provider.json` (default `~/.config/viki/provider.json`)
+is reused. Its legacy OpenAI endpoint identifies the supported configuration.
+Live audio goes to the fixed OpenAI realtime transcription endpoint only.
+Custom HTTP transcription providers and classic preview have been retired.
+
+### Upgrade and use
+
+Open VIKI from the application menu or terminal. Focus the destination and
+click the white microphone to start live dictation. Click again to finish.
+A red microphone indicates an enabled live session. Light gray bars show
+loudness. Only bars containing a digital full-scale sample turn red.
+Connecting, paused and finishing states replace the meter. Drag the
+middle of the bar to move it. The gear button opens settings, which follow
+the desktop light/dark preference. Closing settings leaves the bar running.
+The bar’s X cancels live dictation, discards pending draft text and quits VIKI.
+Use `vikictl doctor` for diagnostics. Enable **Show the VIKI bar at login**
+in settings for optional XDG desktop autostart. It is off by default and
+never begins recording. Quitting leaves the application closed until the
+next explicit launch or enabled login startup.
+
+On GNOME with XWayland available, VIKI selects Qt's X11 backend for the
+desktop process to keep the bar above normal windows without taking focus.
+This includes the settings and draft windows. Use only a trusted X session.
+An explicit `QT_QPA_PLATFORM` takes precedence. Native Wayland compositors
+may restrict positioning, focus and stacking. Use a shortcut if needed.
 On a fresh system, Settings can store an OpenAI key and create a missing default
-configuration. Restart the user service afterwards. Custom providers use the
-configuration below. No automatic microphone or transcription test is run.
-
-## Safe demo
-
-In a terminal without another running VIKI service:
-
-```sh
-vikid --demo --max-seconds 10
-```
-
-In another terminal in the same session:
-
-```sh
-vikictl doctor
-vikictl start
-vikictl status
-vikictl stop
-vikictl status
-vikictl preview
-vikictl cancel
-```
-
-Status can briefly be transcribing; read preview only once it reaches preview.
-Demo uses neither microphone nor network, returning marked synthetic text.
-Preview consumes the service copy; unread content expires after five minutes.
+configuration. Changes apply on the next live session. Diagnostics never
+start a recording or send audio.
 
 ## UI language
 
-VIKI uses shared English/German catalogs for CLI help, status, guidance,
-errors and notifications. English is always the fallback for unsupported system
-languages or missing translations. Regional German variants use the German base
-catalog. Select the first nonempty VIKI_UI_LANGUAGE, LC_ALL, LC_MESSAGES or LANG;
-C/POSIX uses English. An unsupported explicit override falls back to English.
-
-```sh
-VIKI_UI_LANGUAGE=de vikictl --help
-VIKI_UI_LANGUAGE=en vikictl doctor
-VIKI_UI_LANGUAGE=de vikid --demo
-```
-
-CLI and daemon use their own environment. Set the user service environment if
-notifications need a different language. Rebuild to change embedded catalogs;
-editing installed JSON is not hot reload. Command names, flags and IPC codes
-remain English. UI choice never changes transcription language/content or layout.
-Full policy and Android boundary: [localization](../docs/localization.md).
-
-## Provider configuration
-
-Examples in /usr/share/viki/providers/ have no secrets. Copy openai.example.json
-or local.example.json to ${XDG_CONFIG_HOME:-$HOME/.config}/viki/provider.json.
-Check endpoint, model and actually supported parameters. Configuration is read
-at service startup. Reject remote HTTP, userinfo, query and redirects.
-Current capture is WAV; `vikid --language de` fixes transcription language,
-independently of UI locale. Vocabulary/profile UI and import are future work.
-Provider clients do not use proxy environment variables.
-
-Store keys only in Linux Secret Service:
-
-```sh
-secret-tool store --label='VIKI transcription provider' application viki provider openai
-```
-
-Enter the key through standard input, not a command argument, config file or
-shell history. The provider ID (openai here) must match provider.json. Secret
-Service must be accessible; keys are neither exported nor printed on error.
-
-With a real provider, deliberate vikictl start may upload audio and incur costs.
-Project tests never do this. Local servers may use auth=none if supported;
-plain HTTP is restricted to localhost/numeric loopback.
-
-```sh
-systemctl --user daemon-reload
-systemctl --user start viki.service
-vikictl doctor
-```
-
-Optionally enable viki.service for later sessions. Stop an existing user service
-before a manual daemon start. Restart after provider.json changes.
+The application and CLI independently select English or German using
+VIKI_UI_LANGUAGE, LC_ALL, LC_MESSAGES and LANG in order. Other languages
+fall back to English. This is independent of audio language and keyboard layout.
 
 ## Controls and shortcuts
 
-Start records, Stop ends capture and transcribes, Cancel discards active work.
-Toggle starts from idle/error and stops recording; it is busy in transcribing/
-preview. Start may replace an unused preview. No automatic upload retries.
+| Command | Effect |
+| --- | --- |
+| `vikictl start` | Start an idle session |
+| `vikictl live`, `toggle`, `dictate` | Toggle live input |
+| `vikictl stop` | Stop capture and finish pending output |
+| `vikictl cancel`, `live-cancel` | Cancel and discard the active draft |
+| `vikictl status` | Read live state without transcript content |
+| `vikictl doctor` | Inspect local capabilities and the running app if available |
+| `vikictl show` | Open settings |
+| `vikictl quit` | Discard pending input and close the application |
 
-### Desktop shortcuts
+Use **Choose global shortcut** to request a single recording toggle.
+The suggested binding is Ctrl+Space. The portal controls the final shortcut
+and may retain a previous grant. Enable reconnection at startup to reuse it.
+If unavailable or reserved, bind `vikictl toggle` in desktop settings. Only doctor, help and version work without the GUI.
+CLI calls never start the application.
 
-Choose **Settings → Configure global shortcuts** in VIKI. The desktop controls
-permissions and conflicts. Keep the GUI running. Enable reconnect on launch if
-desired. If the desktop does not offer a picker, use custom commands in desktop
-settings. These work without the GUI. Suggested bindings:
+### Live dictation (experimental)
 
-| Command | Example | Action |
-| --- | --- | --- |
-| `vikictl toggle` | Super+Alt+V | Record for manual preview, then stop |
-| `vikictl dictate` | Super+Alt+D | Start direct GTK input, then stop |
-| `vikictl cancel` | Super+Alt+X | Discard current work |
+The live session prompt describes continuous dictation, grammatical casing
+after pauses and spoken address separators. It asks the model to join
+username parts pronounced as a unit. These are hints, not guarantees.
+The prompt includes no editor text, personal examples or previous results.
 
-### Direct GTK 4 input
+#### Shell dictation
 
-Use a fresh editor process with the module explicitly selected. For example,
-on GNOME with a native installation of Text Editor:
+Say `Shell` followed by the command in one utterance. The prompt asks the
+model to mark recognized commands with `Shell:`. VIKI also accepts an
+unmarked Shell prefix followed by a single command name or a familiar tool.
+A short phrase like `Shell` plus one word can therefore be ambiguous.
+A common command name alone, with command syntax or in a terminal can also
+activate CLI mode. Terminal focus by itself does not activate symbol conversion.
+No executable lookup or additional model call is made.
 
-```sh
-GTK_IM_MODULE=viki gnome-text-editor --standalone
-```
+For an unrecognized tool, say `Shell Mode`, `Shell Modus`, `Mode Shell` or
+`Modo Shell` separately. Enter ends CLI mode. To exit without sending a key,
+say `End Shell`, `Shell Ende`, `Fin du shell` or `Fin de shell`.
+The mode persists through pauses and Shift+Enter. Clear, focus changes and
+stopping discard the formatting state.
 
-Focus a normal text field, press the dictate shortcut, speak and press it again.
-Keep focus in the same field until insertion. Running the command from another
-focused terminal changes the target. Stop also works with `vikictl stop`.
-Default maximum duration is 60 seconds. Monitor recording notifications even
-when Do Not Disturb might suppress them. Audio can incur provider charges.
+VIKI converts spoken character names only during CLI mode. Normal dictation
+keeps the words, except for recognized addresses. The vocabulary supports
+German, English, French and Spanish independently of the UI language.
+Speak multi-word names in one turn. Examples in German and English follow.
 
-Use the module per application. It inherits GTK simple input and Compose handling
-and replaces the normal IM for that process. Avoid global overrides, especially
-when using IBus or Fcitx. Non-GTK apps, sandboxed editors lacking this module,
-custom widgets and sensitive fields cannot receive direct commits. The module
-checks GtkText and GtkTextView, emits one Unicode commit and never synthesizes
-keys or submits. Widgets may apply their own length limits or reject input.
-Never retry an uncertain commit without checking the original field. Control
-characters and line breaks divert to explicit preview while focus remains.
-Preview mode is independent of the target and never types into a foreign field.
+~~~text
+< kleiner als / less than          > größer als / greater than
+, Komma / comma                    . Punkt / dot
+- Minus / dash                     _ Unterstrich / underscore
+: Doppelpunkt / colon              | Pipe / vertical bar
+/ Schrägstrich / slash             \ Rückstrich / backslash
+( Klammer auf / open paren         ) Klammer zu / close paren
+{ geschweifte Klammer auf / open brace
+} geschweifte Klammer zu / close brace
+[ eckige Klammer auf / open bracket
+] eckige Klammer zu / close bracket
+~ Tilde                            # Raute / hash
+' Hochkomma / single quote         " Anführungszeichen / double quote
+$ Dollar                           & kaufmännisches Und / ampersand
+^ Zirkumflex / caret               = gleich / equals
+~~~
+
+Speak `slash` for `/`, `backslash` for `\`, and `Punkt` or `dot` for `.`.
+These words join path fragments, including across turns. Say `space` between
+paths to start a new argument. For example, `cp slash src slash file dot txt
+space slash dst slash file dot txt` produces `cp /src/file.txt /dst/file.txt`.
+Check the text, then say your Enter key command separately to run it.
+A pause alone never presses Enter. Speech recognition can mishear case,
+punctuation or commands. CLI formatting bypasses prose and address rewriting.
+
+After command detection, VIKI formats spoken addresses in each final result
+before insertion into the draft or destination. For example, `info at example
+Punkt de` becomes `info@example.de` and `www dot example dot com` becomes
+`www.example.com`. Live output adds one space after sentence-ending periods and commas,
+including at the end of a completed turn. Existing line breaks, decimal
+separators and punctuation inside recognized addresses are preserved.
+A sentence period immediately after a recognized email or web address is
+omitted, including a separate period at the start of the next turn.
+Within the same target, VIKI adds a missing space between successive turns
+when the next text arrives. It keeps formatting flags only, without
+retaining the previous transcript. The formatter never rewrites the
+existing field, changes the case of ordinary words, or guesses whether two
+names belong together in a username.
+
+The formatter checks the last label against a bundled
+[IANA root list](https://data.iana.org/TLD/tlds-alpha-by-domain.txt).
+It performs no network lookup and cannot verify that an address exists.
+Ambiguous words such as `ist` are skipped for plain domains without a
+`www` prefix. Addresses split across completed turns may need correction.
+Check the spelling before sending mail.
+
+Use the sidebar to jump to input, warnings or voice commands on the
+settings page. Save these changes while idle. Invoke shortcuts
+with your intended field focused. A terminal command can change the target.
+
+Configure the OpenAI provider and its Secret Service credential first.
+Speech is streamed to OpenAI and can incur charges. The desktop client uses
+[gpt-live-transcribe](https://developers.openai.com/api/docs/guides/realtime-transcription)
+with 24 kHz mono PCM16, local speech detection and manual turn commits.
+Pause briefly after a phrase. Only completed turns are inserted, in order.
+The live indicator remains visible during the session. Stopping drains pending
+turns. A focus change discards unfinished speech and late results for the
+old destination. The same WebSocket stays open while VIKI rechecks the
+destination or pauses recording. Resume speaking when the meter returns.
+The ten-minute deadline and audio byte limit apply across all targets. Connection errors end the session.
+
+Focus the target **after** starting VIKI. The default backend uses the AT-SPI
+EditableText interface. It needs a writable field with a caret and no
+selection. Optional virtual keyboard output requires write access to
+`/dev/uinput` and the matching XKB layout, for example `de+nodeadkeys`.
+It never reads a physical keyboard. It handles printable characters mapped
+by the selected layout and falls back to targeted insertion for unsupported
+characters. No automatic device permissions are installed. Never run the
+desktop application as root. Terminals require virtual keyboard output.
+Virtual keyboard output accepts a focused custom editor even if its accessibility
+object lacks the standard editable, showing, sensitive or PID metadata. The
+ambiguous-field rule applies when the editable flag is missing. If the editor
+reports no focused field, the virtual keyboard can use an independently
+verified foreground window. VIKI checks the GNOME focus bridge when available
+and otherwise looks for one active AT-SPI top-level window. The warning-only
+default allows printable output immediately. Select Pause for ambiguous fields
+to disable that behavior. Recognized passwords and explicit read-only fields
+still block output. No window-only target supports Clear or draft
+transfer. If neither a field nor a foreground window can be verified, VIKI
+pauses until it can identify a target again.
+
+The optional GNOME Shell 51 extension lives in
+`/usr/share/viki/gnome/viki-focus@peedy2495.github.io`. Packages do not install
+it into the user profile. Copy the directory under
+`~/.local/share/gnome-shell/extensions/`, sign out and back in if GNOME has
+not discovered it, then use `gnome-extensions enable viki-focus@peedy2495.github.io`.
+The extension returns a fresh random identifier on every window switch and
+an empty response in the overview, during Shell dialogs or without a regular
+window. The GUI discards queued keystrokes and old speech on target changes.
+See [security limitations](../SECURITY.md) before enabling keyboard output.
+
+Run `bash linux/tests/window-gnome.sh` after building on a GNOME 51 host with
+Zenity to test window changes in a private headless session.
+
+For one local diagnostic run only, start the desktop process with
+`--test-focus-once`. It creates `$XDG_RUNTIME_DIR/viki-focus-test.log`
+exclusively, with owner-only permissions. Existing files are never overwritten.
+The trace records attempt numbers, relative times, role and state flags, the
+previous eligibility verdict and pipeline stages. It contains no text, audio,
+application names or keys. Logging stops after one hour, at 128 KiB or on exit.
+A drained queue confirms event dispatch only, not application acceptance.
+
+The three-second countdown for unknown fields and terminals controls warning
+visibility only. Ambiguous focus shows a warning. Password roles pause capture
+even if their warning is disabled. See [limitations](../SECURITY.md).
+
+Speak a command as a separate utterance. Edit alternatives in settings, using
+`|` as a separator. `input field` opens an editable floating draft. Type or
+dictate at its current cursor. `Send Text` transfers that draft to the original
+field through EditableText and never submits a message. The command does
+nothing in direct mode. `direct input` switches back to external insertion.
+`Delete all` clears the active draft or the complete supported external field.
+All command aliases are case-insensitive. Say `Enter` or `Return` for Enter
+and `Zeilenumbruch` for Shift+Enter. Existing custom line-break aliases stay
+on Shift+Enter. The floating editor handles the keys locally. External key
+presses require the virtual keyboard. Their effect depends on the application.
+Enter can submit a message or execute a terminal command. No key is appended
+automatically to dictated text or draft transfers.
 
 ## Tests
 
+Use the desktop build above. Offline checks use synthetic data without
+real microphone capture or an API request.
+
 ```sh
-.venv/bin/python scripts/validate.py
-.venv/bin/python -m unittest discover -s tests -v
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-cargo build --workspace --locked
-dbus-run-session -- python3 linux/tests/smoke.py --bin-dir target/debug
-```
-
-After installing the matching package in a disposable Ubuntu session with
-xvfb, xauth and weston, also run:
-
-```sh
 dbus-run-session -- build/portal-test
-QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
-dbus-run-session -- sh linux/tests/input.sh build/input-test
-dbus-run-session -- xvfb-run -a sh linux/tests/wayland.sh build/input-test
+QT_QPA_PLATFORM=offscreen build/live-test --smoke-test
+sh linux/tests/live-focus.sh
+python3 linux/tests/smoke.py --bin-dir target/release
 ```
 
-Private D-Bus tests use demo audio/responses only. They verify English/German CLI
-and English fallback, not desktop notification rendering. Provider tests inspect
-fields/normalization in process, not real HTTP uploads. Device/live API evidence
-is separate in the [compatibility matrix](../docs/compatibility.md).
+The focus test needs Xvfb, xauth, dbus-run-session and at-spi2-core.
 
 ## Packaging and releases
 

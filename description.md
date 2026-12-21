@@ -21,7 +21,6 @@ Develop the project as a monorepository.
 ```text
 viki/
 ├── linux/
-│   ├── daemon/
 │   ├── gui/
 │   ├── cli/
 │   ├── backends/
@@ -131,7 +130,10 @@ vikictl toggle
 vikictl start
 vikictl stop
 vikictl cancel
-vikictl preview
+vikictl status
+vikictl doctor
+vikictl show
+vikictl quit
 ```
 
 This allows desktop-configured control when global hotkey support is limited.
@@ -150,6 +152,69 @@ Investigate these output backends:
 Prefer the backend requiring the fewest permissions with the most reliable
 Unicode support. Do not request blanket permission to read physical input devices.
 The clipboard is allowed only as an explicitly enabled fallback.
+
+### Continuous Linux dictation (Phase 2 design)
+
+Start in **Direct Input** with the floating editor closed. Keep shortcuts
+user-configurable. Separate the virtual keyboard output backend from field
+classification and from the lifetime of the transcription session. Target
+`gpt-live-transcribe` over `wss://api.openai.com/v1/realtime?intent=transcription`.
+Keep the session active until stop or cancel, subject to capture limits,
+explicit pauses and service failures. Stop finalizes pending speech. Cancel
+discards pending output without undoing text already inserted.
+
+Use the current caret for each insertion. In direct mode the destination
+application owns the caret. In **Input Field** mode the floating editor owns
+its own caret and accepts both ordinary keyboard input and dictation. Apply
+edits in arrival order, including selection replacement. Never rewrite a
+previous insertion when a late transcript update arrives. Bind pending speech
+to a destination generation. Changing targets must never redirect old speech
+to the new field. A focus-neutral warning must not move either caret.
+
+Codewords are editable user settings, independent of UI locale and shortcuts.
+The default phrases are:
+
+| Action | Spoken alternatives |
+| --- | --- |
+| Enter key | `Enter` or `Return` |
+| Line break (Shift+Enter) | `Zeilenumbruch` |
+| Transmit text | `Send Text` |
+| Clear | `Delete all` |
+| Direct Input | `direct input` |
+| Input Field | `input field` |
+
+Interpret commands only from finalized speech, never from physical keystrokes
+or provisional transcript updates. Keep the two mode switches distinct from
+sending and clearing a draft. Clear empties the active field, including a
+supported external editor in Direct Input mode. Transmit text works **only**
+in Input Field mode. It transfers the draft to its pinned destination at the
+caret. It never submits a message or synthesizes Return. In Direct Input mode
+the phrase has no effect. Match every standalone phrase case-insensitively.
+The Enter key command presses Enter. Line break presses Shift+Enter. The
+receiving application determines the effect of each key. Never map Clear
+to a desktop-wide shortcut. If an operation is unavailable, report it.
+Execute standalone commands once. Never retry an uncertain insertion.
+
+#### Field warnings
+
+Output starts immediately by default. Each risk category has an independent
+warning switch, enabled initially. When enabled, offer warning only, a
+configurable countdown in seconds, or pause recording. The countdown controls warning visibility only. Start typing immediately,
+even while the warning is visible. Never buffer text or delay output for a
+countdown. Only the pause action suspends capture.
+Distinguish a known editable object with an unknown type from an ambiguous
+focus report. A warning cannot establish a missing destination.
+
+| Field type | Warning | Default action |
+| --- | --- | --- |
+| Unknown input type | On | Countdown, 3 seconds |
+| Terminal | On | Countdown, 3 seconds |
+| Ambiguous field | On | Warning only |
+| Password or PIN | On | Pause recording and cloud audio |
+
+The warning switch controls presentation independently of mandatory capture
+and target protections in SECURITY.md. When several categories match, a
+protected field takes precedence. Do not retain audio during a recording pause.
 
 ### Keyboard layouts
 
@@ -435,7 +500,7 @@ Logo concept: combine the letter V, a sound wave and a stylized keyboard key.
 - Transcribe through OpenAI
 - Provide safe virtual text input
 - Configurable hotkeys
-- CLI and background service
+- CLI controlling one live desktop application over D-Bus, with optional XDG autostart
 
 ### Phase 3 – Android MVP
 

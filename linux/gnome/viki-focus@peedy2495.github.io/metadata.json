@@ -1,0 +1,7 @@
+{
+  "uuid": "viki-focus@peedy2495.github.io",
+  "name": "VIKI Focus",
+  "description": "Provide an opaque focus generation for VIKI virtual keyboard input.",
+  "shell-version": ["51"],
+  "version": 1
+}

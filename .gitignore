@@ -21,3 +21,8 @@ target/
 *.jks
 *.keystore
 dist/
+/skills
+/artifacts/opencode/
+/.agents/skills-setup.json
+/.agents/coding-tools.json
+/.agents/coding-tools.json.*

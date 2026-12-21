@@ -20,15 +20,13 @@ Checks cover:
 - Duplicate JSON keys and NaN/Infinity rejection.
 - Identical nonempty translation keys and English fallback/locale precedence.
 
-Native tests cover bounded PCM/WAV processing, cancellation, provider fields,
-response normalization and redacted errors. Private D-Bus smoke tests cover
-service/CLI flow, English/German help/status/errors, unsupported-locale fallback
-and unchanged synthetic transcripts. They never open a real microphone/provider.
-License/packaging checks require MIT notices and catalogs in package staging.
-Loopback tests cover the multipart wire format and redirect handling. A mock
-portal checks session activation, including rejection of stale signals. GTK
-integration tests use real text widgets inside Xvfb and nested Weston with
-synthetic transcripts. See [compatibility](compatibility.md) for limits.
+Native tests cover PCM segments, command handling, ordered transcript results
+and synthetic key events. A private D-Bus smoke test checks the desktop and
+CLI lifecycle, diagnostic replies, unavailable configuration and localized
+status. The focus test uses Xvfb, a private accessibility bus and synthetic
+editors. A mock portal checks shortcut registration and stale signal handling.
+Package staging checks the CLI, desktop files, catalogs and license notices,
+and rejects background activation files. See [compatibility](compatibility.md).
 
 ## Subsequent test layers
 

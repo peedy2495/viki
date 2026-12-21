@@ -31,7 +31,7 @@ jobs:
       - name: Install build and runtime test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm dpkg-dev cpio file binutils dbus-daemon dbus-user-session pipewire-bin libsecret-tools qt6-base-dev libgtk-4-dev xvfb xauth weston
+          sudo apt-get install -y --no-install-recommends rpm dpkg-dev cpio file binutils dbus-daemon dbus-user-session pipewire-bin libsecret-tools qt6-base-dev qt6-qpa-plugins qt6-websockets-dev libatspi2.0-dev libxkbcommon-dev qt6-wayland at-spi2-core xvfb xauth
           python -m pip install -r requirements-dev.txt
           export RUSTUP_HOME="$RUNNER_TEMP/viki-rustup"
           echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
@@ -62,7 +62,9 @@ jobs:
           cargo build --workspace --release --locked
           sh scripts/build-desktop.sh
           dbus-run-session -- build/portal-test
-      - name: Test native session service without microphone or API
+          sh linux/tests/live-focus.sh
+          QT_QPA_PLATFORM=offscreen build/live-test --smoke-test
+      - name: Test desktop controls without microphone or API
         run: dbus-run-session -- python linux/tests/smoke.py --bin-dir target/release
       - name: Build DEB, RPM, source and checksums
         run: |
@@ -75,7 +77,7 @@ jobs:
       - name: Test DEB installation and packaged binaries
         run: |
           sudo apt-get install -y ./dist/*.deb
-          vikid --version
+          test ! -e /usr/bin/vikid && test ! -e /usr/lib/systemd/user/viki.service
           vikictl --version
           cmp LICENSE /usr/share/licenses/viki/LICENSE
           cmp LICENSE /usr/share/doc/viki/copyright
@@ -83,18 +85,15 @@ jobs:
           test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"
           dbus-run-session -- python linux/tests/smoke.py --bin-dir /usr/bin
           QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
-          dbus-run-session -- sh linux/tests/input.sh build/input-test
-          dbus-run-session -- xvfb-run -a sh linux/tests/wayland.sh build/input-test
           dpkg-deb --contents dist/*.deb
           rpm -qpl dist/*.rpm
       - name: Test RPM installation on Fedora 45
         run: |
           docker run --rm -v "$PWD/dist:/packages:ro" -v "$PWD/linux/tests:/tests:ro" -v "$PWD/LICENSE:/license.expected:ro" -v "$PWD/shared/locales:/locales.expected:ro" fedora:45 bash -euc '
             dnf --setopt=tsflags= install -y /packages/*.rpm python3 dbus-daemon diffutils
-            vikid --version
+            test ! -e /usr/bin/vikid && test ! -e /usr/lib/systemd/user/viki.service
             vikictl --version
             QT_QPA_PLATFORM=offscreen dbus-run-session -- viki --smoke-test
-            test -f /usr/lib64/gtk-4.0/4.0.0/immodules/libim-viki.so
             cmp /license.expected /usr/share/licenses/viki/LICENSE
             cmp /locales.expected/de.json /usr/share/viki/locales/de.json
             test "$(readlink /usr/share/doc/viki/shared)" = "../../viki"

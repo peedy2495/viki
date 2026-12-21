@@ -1,11 +1,12 @@
 Package: viki
-Version: @VERSION@
+Version: @VERSION@-1
 Section: utils
 Priority: optional
 Architecture: amd64
 Maintainer: VIKI contributors <noreply@github.com>
-Depends: libc6 (>= 2.39), libgcc-s1, dbus-user-session, pipewire-bin, libsecret-tools, libqt6widgets6t64, libqt6dbus6t64, qt6-qpa-plugins, qt6-wayland, libqt6svg6, libgtk-4-1, wayland-utils
+Depends: libc6 (>= 2.39), libgcc-s1, dbus-user-session, pipewire-bin, libsecret-tools, libqt6widgets6t64, libqt6dbus6t64, libqt6websockets6, libatspi2.0-0t64, libxkbcommon0, qt6-qpa-plugins, qt6-wayland, libqt6svg6, wayland-utils
+Recommends: at-spi2-core
 Homepage: https://github.com/peedy2495/viki
 Description: Voice-Integrated Keyboard Input for Linux (development preview)
- Native Qt controls, CLI, PipeWire capture and configurable transcription.
- Explicit preview and optional GTK 4 input. No API credentials included.
+ Native Qt live dictation, CLI and optional virtual keyboard.
+ No credentials included.

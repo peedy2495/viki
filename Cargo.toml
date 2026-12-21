@@ -1,9 +1,9 @@
 [workspace]
-members = ["linux/backends", "linux/daemon", "linux/cli"]
+members = ["linux/backends", "linux/cli"]
 resolver = "2"
 
 [workspace.package]
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 rust-version = "1.100"
 repository = "https://github.com/peedy2495/viki"
@@ -13,11 +13,8 @@ license = "MIT"
 clap = { version = "4.5", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "io-util", "io-std", "sync", "time", "signal", "fs", "net"] }
-tokio-util = "0.7"
-uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "time"] }
 zbus = { version = "5.13.2", default-features = false, features = ["tokio"] }
-zeroize = { version = "1", features = ["alloc"] }
 viki-core = { path = "linux/backends" }
 
 [profile.release]

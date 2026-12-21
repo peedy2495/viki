@@ -24,9 +24,10 @@ class MockPortal : public QDBusVirtualObject {
             if (msg.member() != "BindShortcuts" || msg.signature() != "oa(sa{sv})sa{sv}")
                 return false;
             const auto actions = qdbus_cast<Shortcuts>(args[1]);
-            if (actions.size() != 1 || actions.first().first != "dictate")
+            if (actions.size() != 1 || actions.first().first != "record" ||
+                actions.first().second.value("preferred_trigger").toString() != "CTRL+space")
                 return false;
-            Shortcuts bound = {{"dictate", {{"trigger_description", "Ctrl+Alt+D"}}}};
+            Shortcuts bound = {{"record", {{"trigger_description", "Ctrl+Alt+D"}}}};
             values["shortcuts"] = QVariant::fromValue(bound);
         }
         response << uint(0) << values;
@@ -34,7 +35,7 @@ class MockPortal : public QDBusVirtualObject {
         if (msg.member() == "BindShortcuts") {
             for (const auto &handle : {session + "_stale", session}) {
                 auto signal = QDBusMessage::createSignal(path, iface, "Activated");
-                signal << QDBusObjectPath(handle) << QString("dictate") << qulonglong(1)
+                signal << QDBusObjectPath(handle) << QString("record") << qulonglong(1)
                        << QVariantMap{};
                 bus.send(signal);
             }
@@ -60,10 +61,10 @@ int main(int argc, char **argv) {
             app.exit(2);
     });
     QObject::connect(&portal, &Portal::action, [&](QString id) {
-        if (id == "dictate")
+        if (id == "toggle")
             activations++;
     });
-    portal.configure({{"dictate", {{"description", "Synthetic shortcut"}}}});
+    portal.configure(recordingShortcut("Synthetic shortcut"));
     QTimer::singleShot(1000, &app, [&] { app.exit(bound && activations == 1 ? 0 : 3); });
     return app.exec();
 }
